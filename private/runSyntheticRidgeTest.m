@@ -22,6 +22,13 @@ function result = runSyntheticRidgeTest(sweepAmplitude, varargin)
 % OPTIONAL NAME-VALUE ARGUMENTS
 %   'fs', 'f0', 'f1', 'callDur_s', 'pad_s', 'searchBand' - fixture
 %       parameters, defaults match test_viterbiRidgeTrackWithPresence_synthetic.m
+%   'winLen_s', 'overlapPrc' - passed through to computeSpectrogramWindow
+%       (defaults 0.5, 85 -- computeSpectrogramWindow's own defaults).
+%       Higher overlapPrc means more temporally-correlated noise between
+%       neighbouring frames, which can itself sustain spuriously smooth
+%       "present" runs independent of any emission/acceleration tuning --
+%       vary this to check whether STFT overlap is a leakage driver in
+%       its own right, not just accelPenalty/globalReferencePercentile.
 %   Any other name-value pair is passed through to
 %       viterbiRidgeTrackWithPresence (e.g. 'accelPenalty', 'onsetCost_dB')
 %
@@ -43,6 +50,8 @@ addParameter(p, 'f1', 50);
 addParameter(p, 'callDur_s', 3);
 addParameter(p, 'pad_s', 3);
 addParameter(p, 'searchBand', [30 110]);
+addParameter(p, 'winLen_s', 0.5);
+addParameter(p, 'overlapPrc', 85);
 parse(p, varargin{:});
 opt = p.Results;
 trackerParams = [fieldnames(p.Unmatched), struct2cell(p.Unmatched)]';
@@ -77,7 +86,8 @@ audiowrite(wavPath, audioData, opt.fs);
 
 %% Run the actual pipeline
 loosePadding = 2;
-[S, F, T] = computeSpectrogramWindow(wavPath, trueT0 - loosePadding, trueTEnd + loosePadding, 'padding_s', 0);
+[S, F, T] = computeSpectrogramWindow(wavPath, trueT0 - loosePadding, trueTEnd + loosePadding, ...
+    'padding_s', 0, 'winLen_s', opt.winLen_s, 'overlapPrc', opt.overlapPrc);
 
 [freqTrack, presentMask, pathScore, emissionPresent_dB, Fband] = ...
     viterbiRidgeTrackWithPresence(S, F, opt.searchBand, trackerParams{:});

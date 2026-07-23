@@ -81,10 +81,15 @@ function [rmsSignal, rmsNoise, noiseVar, methodData] = snrMomentumRidge( ...
 %                                    high-SNR calls).
 %
 % OUTPUTS
-%   rmsSignal   Mean power at the tracked ridge, over PRESENT frames only
-%               (linear) -- frames inferred ABSENT do not contribute,
-%               unlike snrRidge which averages over every frame in the
-%               window regardless of whether a call was really there.
+%   rmsSignal   Mean power at the tracked ridge, over the RETAINED RUN
+%               only (linear) -- i.e. the same single longest contiguous
+%               PRESENT run that deriveBoundsFromPresenceTrack uses to
+%               define t0/tEnd/fLow/fHigh, NOT every frame presentMask
+%               flags anywhere in the clip. FIXED 2026-07-23: previously
+%               averaged over the raw presentMask, so any stray
+%               present-but-not-the-real-call segment elsewhere in the
+%               window (noise leakage) silently contaminated rmsSignal
+%               even when the bounds themselves were computed correctly.
 %   rmsNoise    Mean off-ridge noise power from noiseAudio (linear) --
 %               same convention as snrRidge, a genuinely separate
 %               recording, not inferred from sigAudio's own ABSENT frames
@@ -96,7 +101,17 @@ function [rmsSignal, rmsNoise, noiseVar, methodData] = snrMomentumRidge( ...
 %                 .method            'momentumRidge'
 %                 .ridgeFreq         Tracked frequency per slice (Hz),
 %                                    NaN where inferred ABSENT
-%                 .presentMask       logical, per slice
+%                 .presentMask       RAW tracker output, logical, per
+%                                    slice -- unrestricted, diagnostic
+%                                    only. May include stray segments
+%                                    outside the retained run; see
+%                                    retainedMask for what actually fed
+%                                    rmsSignal/sigSlicePowers.
+%                 .retainedMask      logical, per slice -- the single
+%                                    longest contiguous PRESENT run,
+%                                    matching t0/tEnd/fLow/fHigh below.
+%                                    This, not presentMask, is what
+%                                    sigSlicePowers/rmsSignal are scoped to.
 %                 .t0, .tEnd, .fLow, .fHigh   Inferred tight bounds,
 %                                    relative to the START of sigAudio
 %                                    (i.e. add sigAudio's own window start
@@ -180,8 +195,20 @@ end
 bounds = deriveBoundsFromPresenceTrack(sT, ridgeFreq, presentMask);
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%% Per-slice signal power (PRESENT frames only) and noise power (from noiseAudio)
+%% Per-slice signal power (RETAINED-RUN frames only) and noise power (from noiseAudio)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% BUG FIX (2026-07-23): rmsSignal previously averaged over EVERY frame
+% presentMask flagged anywhere in the clip -- including any stray
+% present-but-not-part-of-the-real-call segment elsewhere in the window
+% (exactly the noise leakage we've been diagnosing). deriveBoundsFromPresenceTrack
+% already picks out the single longest contiguous PRESENT run to define
+% t0/tEnd/fLow/fHigh; rmsSignal must be scoped to that SAME run, or a
+% stray segment contaminates the SNR estimate even after the bounds
+% themselves are computed correctly. retainedMask reconstructs that run
+% from bounds.t0/tEnd (both exact members of sT) intersected with
+% presentMask -- NaN bounds (never-present case) correctly yield an
+% all-false mask since any comparison against NaN is false.
+retainedMask = presentMask & sT >= bounds.t0 & sT <= bounds.tEnd;
 
 nSlices = numel(sT);
 sigSlicePowers = nan(nSlices, 1);
@@ -189,7 +216,7 @@ sigSlicePowers = nan(nSlices, 1);
 sigBand = sigPsd(fIx, :);
 fBand   = sF(fIx);
 
-for t = find(presentMask)
+for t = find(retainedMask)
     [~, rb] = min(abs(fBand - ridgeFreq(t)));
     sigSlicePowers(t) = sigBand(rb, t);
 end
@@ -209,7 +236,12 @@ noiseVar  = var(noiseSlicePowers, 'omitnan');
 
 methodData.method          = 'momentumRidge';
 methodData.ridgeFreq        = ridgeFreq;
-methodData.presentMask      = presentMask;
+methodData.presentMask      = presentMask;   % RAW tracker output, unrestricted --
+                                              % diagnostic only; may include stray
+                                              % segments outside the retained run.
+                                              % See retainedMask for what actually
+                                              % fed rmsSignal/sigSlicePowers.
+methodData.retainedMask     = retainedMask;  % frames actually used for rmsSignal
 methodData.t0               = bounds.t0;
 methodData.tEnd             = bounds.tEnd;
 methodData.fLow             = bounds.fLow;

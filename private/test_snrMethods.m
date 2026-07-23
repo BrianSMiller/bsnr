@@ -365,6 +365,19 @@ else
         rmsS_m, rmsN_m));
     assert(isfield(mrData, 'presentMask') && any(mrData.presentMask), ...
         'snrMomentumRidge: a high-SNR stationary tone should have some PRESENT slices');
+    % Regression guard for the retainedMask scoping bug (2026-07-23):
+    % rmsSignal/sigSlicePowers previously drew from every raw presentMask
+    % frame anywhere in the clip, not just the retained (longest) run
+    % deriveBoundsFromPresenceTrack uses for the bounds -- so a stray
+    % present segment elsewhere in the window silently contaminated the
+    % SNR estimate. retainedMask must be a subset of presentMask, and
+    % sigSlicePowers must be NaN everywhere retainedMask is false.
+    assert(isfield(mrData, 'retainedMask'), ...
+        'snrMomentumRidge: methodData must include retainedMask');
+    assert(all(mrData.retainedMask(:) <= mrData.presentMask(:)), ...
+        'snrMomentumRidge: retainedMask must be a subset of presentMask');
+    assert(all(isnan(mrData.sigSlicePowers(~mrData.retainedMask))), ...
+        'snrMomentumRidge: sigSlicePowers must be NaN outside retainedMask (found non-NaN leakage)');
     momMeanHz = mean(mrData.ridgeFreq, 'omitnan');
     assert(abs(momMeanHz - toneHz) < 50, ...
         sprintf('snrMomentumRidge: mean ridge freq %.1f Hz should be within 50 Hz of tone %.1f Hz', ...
