@@ -6,7 +6,7 @@ MATLAB toolbox for estimating signal-to-noise ratio of bioacoustic detections fr
 
 ## Features
 
-- **Seven SNR methods** spanning bioacoustic, speech, and engineering approaches
+- **Eight SNR methods** spanning bioacoustic, speech, and engineering approaches
 - **Annotation trimming** (`trimAnnotation`) — tighten analyst bounds to signal energy before SNR estimation
 - **Three display types** per method — spectrogram, time series, or histogram
 - **Calibrated acoustic levels** (dB re 1 µPa) from instrument metadata
@@ -21,11 +21,14 @@ MATLAB toolbox for estimating signal-to-noise ratio of bioacoustic detections fr
 | Spectrogram slices | `'spectrogramSlices'` | Broadband tonal | Per-slice band power |
 | Time domain | `'timeDomain'` | Any bandwidth | Bandpass FIR, mean instantaneous power |
 | Ridge | `'ridge'` | FM tonal | `tfridge` dominant ridge; per-bin SNR |
+| Momentum ridge | `'momentumRidge'` | FM tonal, loose bounds | Switching-state presence/absence ridge tracker (Viterbi DP on sweep dynamics); per-bin SNR |
 | Synchrosqueeze | `'synchrosqueeze'` | FM tonal | FSST ridge, sharper TF localisation; per-bin SNR |
 | Quantiles | `'quantiles'` | Tonal (no noise window needed) | Within-window 85th/15th percentile split |
 | NIST histogram | `'nist'` | Any | Frame energy histogram; NIST (1992) STNR |
 
-The simple power ratio and Lurton formula are both available for all methods via `params.useLurton`. Ridge and synchrosqueeze report per-bin SNR, which exceeds band-average SNR by ~10·log10(nBandBins) and is not directly comparable to the other methods.
+The simple power ratio and Lurton formula are both available for all methods via `params.useLurton`. Ridge, momentumRidge, and synchrosqueeze report per-bin SNR, which exceeds band-average SNR by ~10·log10(nBandBins) and is not directly comparable to the other methods.
+
+`momentumRidge` differs from `ridge` in that it infers a PRESENT/ABSENT state per time slice (via a Viterbi DP penalising acceleration in the tracked frequency, not just raw power or frequency jump), rather than assuming the call occupies the whole window. This lets it run directly on loose bounds (e.g. Koogu's fixed-band output) without `trimAnnotation` as a prerequisite. Slices inferred ABSENT are excluded from the signal power estimate and appear as NaN/gaps in `methodData.ridgeFreq` and in the time-series/histogram displays. See `snrMomentumRidge.m` for the full design rationale and validated `accelPenalty` ranges.
 
 ## Quick Start
 

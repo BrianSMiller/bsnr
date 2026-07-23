@@ -115,6 +115,31 @@ assert(snrHigh > inBandSNRdB_psd, ...
 fprintf('  [PASS] high=%.1f dB, noise=%.1f dB\n', snrHigh, snrNoise);
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% momentumRidge
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Requires viterbiRidgeTrackWithPresence.m and deriveBoundsFromPresenceTrack.m
+% (not yet present in this repo -- see integration notes). Skip rather
+% than fail so the rest of the suite is unaffected until those land.
+fprintf('--- momentumRidge ---\n');
+if exist('viterbiRidgeTrackWithPresence', 'file') ~= 2 || ...
+   exist('deriveBoundsFromPresenceTrack', 'file') ~= 2
+    fprintf(['  [SKIP] viterbiRidgeTrackWithPresence.m / ' ...
+        'deriveBoundsFromPresenceTrack.m not found on path -- ' ...
+        'add them to enable this test.\n']);
+else
+    p = pBase; p.snrType = 'momentumRidge';
+    snrHigh  = snrEstimate(annotHigh,  p).snr(1);
+    snrNoise = snrEstimate(annotNoise, p).snr(1);
+    assert(isfinite(snrHigh) && isfinite(snrNoise), 'momentumRidge: must be finite');
+    assert(snrHigh > snrNoise + 10, ...
+        sprintf('momentumRidge: high (%.1f) should exceed noise (%.1f) by >10 dB', snrHigh, snrNoise));
+    assert(snrHigh > inBandSNRdB_psd, ...
+        sprintf('momentumRidge: %.1f dB should exceed in-band SNR %.1f dB (per-bin geometry)', ...
+        snrHigh, inBandSNRdB_psd));
+    fprintf('  [PASS] high=%.1f dB, noise=%.1f dB\n', snrHigh, snrNoise);
+end
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% synchrosqueeze
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 fprintf('--- synchrosqueeze ---\n');
@@ -183,7 +208,16 @@ srwAnnot.duration    = 1.0;
 srwAnnot.freq        = srwFreq;
 srwAnnot.channel     = 1;
 
-for m = {'ridge', 'synchrosqueeze'}
+srwMethods = {'ridge', 'synchrosqueeze'};
+if exist('viterbiRidgeTrackWithPresence', 'file') == 2 && ...
+   exist('deriveBoundsFromPresenceTrack', 'file') == 2
+    srwMethods{end+1} = 'momentumRidge';
+else
+    fprintf(['  [SKIP] momentumRidge SRW upcall: DP helper functions not ' ...
+        'found on path.\n']);
+end
+
+for m = srwMethods
     p = struct('snrType', m{1}, 'showClips', false, 'verbose', false);
     snrSRW = snrEstimate(srwAnnot, p).snr(1);
     assert(isfinite(snrSRW) && snrSRW > 5, ...

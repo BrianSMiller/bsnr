@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### New method
+
+- `momentumRidge` (`snrMomentumRidge.m`) — switching-state presence/absence
+  ridge tracker (Viterbi DP over sweep dynamics). Infers PRESENT/ABSENT per
+  time slice by penalising acceleration in the tracked frequency, rather
+  than assuming the call occupies the whole window (as `ridge`/`tfridge`
+  does) or thresholding raw power. Runs directly on loose bounds (e.g.
+  Koogu fixed-band output) without `trimAnnotation` as a prerequisite.
+  Wired into `snrEstimateImpl`'s method dispatch and `params.ridgeParams`.
+  **Depends on `viterbiRidgeTrackWithPresence.m` and
+  `deriveBoundsFromPresenceTrack.m`, which are not yet in this repo — see
+  integration notes.**
+- `plotBandSlicePower.m`/`plotBandHistogram.m` — updated to treat NaN
+  slice powers (ABSENT frames) as missing rather than flooring them to
+  `eps`, so `momentumRidge` results display as gaps/exclusions rather than
+  spurious low-power spikes.
+
 ## v0.3.0-beta — 2026-04-24
 
 Substantial API stabilisation. Establishes consistent conventions throughout.

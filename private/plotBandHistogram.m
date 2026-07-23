@@ -28,8 +28,14 @@ function plotBandHistogram(sigSlicePowers, noiseSlicePowers, snr, ...
 if nargin < 7 || isempty(levelUnit), levelUnit = 'dBFS'; end
 if nargin < 8 || isempty(useLurton), useLurton = false;  end
 
-sigDB   = 10 * log10(max(sigSlicePowers(:),   eps));
-noiseDB = 10 * log10(max(noiseSlicePowers(:), eps));
+% sigSlicePowers/noiseSlicePowers may contain NaN at slices inferred
+% ABSENT (momentumRidge) -- excluded here rather than floored to eps, so
+% the distribution reflects only genuine PRESENT-frame power and the
+% relative-frequency normalisation (by numel below) uses the valid count.
+sigValid   = sigSlicePowers(~isnan(sigSlicePowers));
+noiseValid = noiseSlicePowers(~isnan(noiseSlicePowers));
+sigDB   = 10 * log10(max(sigValid(:),   eps));
+noiseDB = 10 * log10(max(noiseValid(:), eps));
 nMeandB = mean(noiseDB);   % consistent with histogram x-axis
 sMeandB = mean(sigDB);
 

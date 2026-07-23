@@ -47,6 +47,8 @@ bsnr/
 │   ├── snrSpectrogramSlices.m      Method: per-slice band power
 │   ├── snrTimeDomain.m             Method: RMS in time domain
 │   ├── snrRidge.m                  Method: spectral ridge tracking
+│   ├── snrMomentumRidge.m          Method: presence/absence ridge tracking
+│   │                                (Viterbi DP, acceleration-penalised)
 │   ├── snrSynchrosqueeze.m         Method: synchrosqueezed transform ridge
 │   ├── snrHistogram.m              Method: NIST histogram
 │   ├── snrQuantiles.m              Method: quantile-based noise floor
@@ -170,6 +172,7 @@ All functions accept either a **table** or **struct array** with these fields:
 | `spectrogramSlices`  | snrSpectrogramSlices   | Canonical; matches Miller 2022  |
 | `timeDomain`         | snrTimeDomain          | Simple, fast                    |
 | `ridge`              | snrRidge               | Tonal FM calls (tight bounds)   |
+| `momentumRidge`      | snrMomentumRidge       | Tonal FM calls (loose bounds; own presence/absence inference) |
 | `synchrosqueeze`     | snrSynchrosqueeze      | FM calls, sharper TF resolution |
 | `histogram`          | snrHistogram           | NIST broadband formula          |
 | `quantiles`          | snrQuantiles           | Quantile-based noise floor      |

@@ -68,15 +68,33 @@ function [snr, rmsSignal, rmsNoise, noiseVar, fileInfo, resolvedParams] = snrEst
 %                                    'spectrogramSlices'
 %                                    'timeDomain'
 %                                    'ridge'
+%                                    'momentumRidge' (switching-state
+%                                                   presence/absence ridge
+%                                                   tracker; see snrMomentumRidge)
 %                                    'synchrosqueeze'
 %                                    'quantiles'    (within-window percentile;
 %                                                   see Miller et al. 2022)
 %                                    'nist'         (frame energy histogram;
 %                                                   NIST 1992 / NIST STNR)
-%              .ridgeParams        Sub-struct for ridge and synchrosqueeze:
+%              .ridgeParams        Sub-struct for ridge, momentumRidge, and
+%                                  synchrosqueeze (fields used depend on
+%                                  snrType):
 %                                    .ridgePenalty  tfridge penalty (default 1)
 %                                    .guardBins     bins excluded around ridge
 %                                                   (default 2)
+%                                    .accelPenalty  momentumRidge: cost per
+%                                                   squared acceleration
+%                                                   (default 0.3; see
+%                                                   snrMomentumRidge for
+%                                                   validated per-dataset
+%                                                   ranges)
+%                                    .onsetCost_dB  momentumRidge: ABSENT->
+%                                                   START cost (default 6)
+%                                    .offsetCost_dB momentumRidge: PRESENT->
+%                                                   ABSENT cost (default 3)
+%                                    .binReferencePercentile  momentumRidge:
+%                                                   per-bin normalisation
+%                                                   percentile (default 50)
 %              .useLurton          If true, use Lurton (2010, eq. 6.26):
 %                                    SNR = 10*log10((S-N)^2 / noiseVar)
 %                                  If false (default), use simple power ratio:
@@ -575,6 +593,11 @@ switch params.snrType
 
     case 'ridge'
         [rmsSignal, rmsNoise, noiseVar, methodData] = snrRidge( ...
+            annot.audio, noise.audio, nfft, nOverlap, sampleRate, freq, ...
+            params.calibration, params.ridgeParams);
+
+    case 'momentumRidge'
+        [rmsSignal, rmsNoise, noiseVar, methodData] = snrMomentumRidge( ...
             annot.audio, noise.audio, nfft, nOverlap, sampleRate, freq, ...
             params.calibration, params.ridgeParams);
 

@@ -22,11 +22,19 @@ if nargin < 6 || isempty(levelUnit)
     levelUnit = 'dBFS';
 end
 
-% Convert to dB
-sigDB   = 10 * log10(max(sigSlicePowers(:),   eps));
-noiseDB = 10 * log10(max(noiseSlicePowers(:), eps));
-sMeandB = mean(sigDB);
-nMeandB = mean(noiseDB);
+% Convert to dB. sigSlicePowers/noiseSlicePowers may contain NaN at slices
+% inferred ABSENT (momentumRidge) -- NaN is preserved here (not floored to
+% eps) so those slices open a gap in the plotted line rather than showing
+% as a spurious -300 dB spike, and 'omitnan' below keeps them out of the
+% mean. Time indexing is unaffected since array length/order is unchanged.
+sigDB   = nan(size(sigSlicePowers(:)));
+noiseDB = nan(size(noiseSlicePowers(:)));
+sigValid   = ~isnan(sigSlicePowers(:));
+noiseValid = ~isnan(noiseSlicePowers(:));
+sigDB(sigValid)     = 10 * log10(max(sigSlicePowers(sigValid),     eps));
+noiseDB(noiseValid) = 10 * log10(max(noiseSlicePowers(noiseValid), eps));
+sMeandB = mean(sigDB,   'omitnan');
+nMeandB = mean(noiseDB, 'omitnan');
 
 % Build time axes — slice index mapped to seconds from start of noise window
 tNoise = linspace(0, noise.tEnd - noise.t0, numel(noiseDB)) * 86400;

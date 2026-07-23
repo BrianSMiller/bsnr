@@ -579,14 +579,30 @@ if wasTable
     annotsTrimmed.duration = durNew;
     annotsTrimmed.freq     = freqNew;
     annotsTrimmed.trimApplied = trimApplied;
+
+    % Keep fLow/fHigh in sync with the trimmed freq. Some callers carry
+    % fLow/fHigh as separate columns alongside freq (the qcValidateDetections
+    % / qcAttachSnr convention) -- leaving them stale after trim silently
+    % breaks anything reading fLow/fHigh directly rather than freq
+    % (qcSnrDiagnosticPlots' bandwidth panel, qcFlagDistributionPlots,
+    % qcSummaryReport's bandwidth row, qcPageDetections' box overlay).
+    if all(ismember({'fLow','fHigh'}, annots.Properties.VariableNames))
+        annotsTrimmed.fLow  = freqNew(:,1);
+        annotsTrimmed.fHigh = freqNew(:,2);
+    end
 else
     annotsTrimmed = annotStruct;
+    hasFLowFHigh = all(isfield(annotStruct, {'fLow','fHigh'}));
     for i = 1:nAnnot
         annotsTrimmed(i).t0          = t0New(i);
         annotsTrimmed(i).tEnd        = tEndNew(i);
         annotsTrimmed(i).duration    = durNew(i);
         annotsTrimmed(i).freq        = freqNew(i,:);
         annotsTrimmed(i).trimApplied = trimApplied(i);
+        if hasFLowFHigh
+            annotsTrimmed(i).fLow  = freqNew(i,1);
+            annotsTrimmed(i).fHigh = freqNew(i,2);
+        end
     end
 end
 

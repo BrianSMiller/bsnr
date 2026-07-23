@@ -26,6 +26,10 @@
 %   'spectrogramSlices'  - Per-slice band power (robust to transients)
 %   'timeDomain'         - Bandpass FIR, mean instantaneous power
 %   'ridge'              - Dominant ridge tracking for FM calls (per-bin SNR)
+%   'momentumRidge'      - Switching-state presence/absence ridge tracker;
+%                          penalises sweep acceleration rather than raw
+%                          power/frequency jump, so it can run on loose
+%                          bounds without trimAnnotation (per-bin SNR)
 %   'synchrosqueeze'     - Synchrosqueezed STFT ridge, sharper FM tracking
 %   'quantiles'          - Within-window percentile estimator (no noise window needed)
 %   'nist'               - Frame energy histogram; NIST (1992) STNR

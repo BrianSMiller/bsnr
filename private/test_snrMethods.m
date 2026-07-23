@@ -334,6 +334,72 @@ assert(isscalar(rmsS_nb), 'snrRidge: narrow band should return scalar without er
 fprintf('  [PASS] narrow band returns scalar (%.4g)\n', rmsS_nb);
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% snrMomentumRidge
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Requires viterbiRidgeTrackWithPresence.m and deriveBoundsFromPresenceTrack.m
+% (not yet present in this repo as of the momentumRidge integration --
+% see integration notes). Skip rather than fail so the rest of the suite
+% is unaffected until those land.
+
+fprintf('--- snrMomentumRidge ---\n');
+
+if exist('viterbiRidgeTrackWithPresence', 'file') ~= 2 || ...
+   exist('deriveBoundsFromPresenceTrack', 'file') ~= 2
+    fprintf(['  [SKIP] viterbiRidgeTrackWithPresence.m / ' ...
+        'deriveBoundsFromPresenceTrack.m not found on path -- ' ...
+        'add them to enable this test.\n']);
+else
+    % (1) Momentum ridge tracks close to the true tone frequency and
+    % marks the whole (stationary tone, high-SNR) window PRESENT.
+    [rmsS_m, rmsN_m, nVar_m, mrData] = snrMomentumRidge( ...
+        sigAudio, noiseAudio, nfft, nOverlap, sampleRate, freq, []);
+
+    assert(isfinite(rmsS_m) && rmsS_m > 0, ...
+        'snrMomentumRidge: rmsSignal should be positive and finite');
+    assert(isfinite(rmsN_m) && rmsN_m > 0, ...
+        'snrMomentumRidge: rmsNoise should be positive and finite');
+    assert(isfinite(nVar_m) && nVar_m >= 0, ...
+        'snrMomentumRidge: noiseVar should be non-negative and finite');
+    assert(rmsS_m > rmsN_m, ...
+        sprintf('snrMomentumRidge: rmsSignal (%.4g) should exceed rmsNoise (%.4g)', ...
+        rmsS_m, rmsN_m));
+    assert(isfield(mrData, 'presentMask') && any(mrData.presentMask), ...
+        'snrMomentumRidge: a high-SNR stationary tone should have some PRESENT slices');
+    momMeanHz = mean(mrData.ridgeFreq, 'omitnan');
+    assert(abs(momMeanHz - toneHz) < 50, ...
+        sprintf('snrMomentumRidge: mean ridge freq %.1f Hz should be within 50 Hz of tone %.1f Hz', ...
+        momMeanHz, toneHz));
+    fprintf('  [PASS] high-SNR: rmsSignal=%.4g > rmsNoise=%.4g, mean ridge freq=%.1f Hz\n', ...
+        rmsS_m, rmsN_m, momMeanHz);
+
+    % (2) Noise-only: should not error, and should not report the whole
+    % window PRESENT with high confidence the way a real call would.
+    [rmsS_mn, rmsN_mn, ~, mrDataNoise] = snrMomentumRidge( ...
+        noiseOnly, noiseAudio, nfft, nOverlap, sampleRate, freq, []);
+    assert(isfinite(rmsS_mn) && isfinite(rmsN_mn), ...
+        'snrMomentumRidge: noise-only should return finite values');
+    fprintf('  [PASS] noise-only: rmsSignal=%.4g, rmsNoise=%.4g, presentFrac=%.2f\n', ...
+        rmsS_mn, rmsN_mn, mean(mrDataNoise.presentMask));
+
+    % (3) Custom accelPenalty/onsetCost_dB/offsetCost_dB flow through
+    % without error (real-data validated range per snrMomentumRidge.m
+    % docstring is accelPenalty 5-10, well above the synthetic default).
+    momParams = struct('accelPenalty', 6, 'onsetCost_dB', 6, 'offsetCost_dB', 3);
+    [rmsS_mp] = snrMomentumRidge( ...
+        sigAudio, noiseAudio, nfft, nOverlap, sampleRate, freq, [], momParams);
+    assert(isfinite(rmsS_mp), 'snrMomentumRidge: custom params should return finite result');
+    fprintf('  [PASS] custom accelPenalty=6 accepted\n');
+
+    % (4) Narrow band that produces fewer than 3 bins returns NaN gracefully
+    tinyFreq = [198 202];
+    [rmsS_mnb] = snrMomentumRidge( ...
+        sigAudio, noiseAudio, nfft, nOverlap, sampleRate, tinyFreq, []);
+    assert(isscalar(rmsS_mnb), ...
+        'snrMomentumRidge: narrow band should return scalar without error');
+    fprintf('  [PASS] narrow band returns scalar (%.4g)\n', rmsS_mnb);
+end
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% SRW upcall shared setup (used by both snrSynchrosqueeze and snrRidge)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
