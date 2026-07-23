@@ -560,6 +560,59 @@ title(gca, 'Tight bounds (trimmed) | smoothed', 'FontSize', 8);
 cleanupLoose();
 fprintf('  [PASS] Section 7b complete\n\n');
 
+%% 7c. Loose-bounds refinement — momentumRidge and kalmanRidge
+% The motivating use case for both methods: a detector like Koogu reports
+% a FIXED time/frequency box (class present/absent within that box, no
+% tight bounds) rather than analyst-quality annotation bounds. |ridge|
+% assumes the call occupies the whole given window, so a loose box biases
+% its SNR estimate low. |momentumRidge| and |kalmanRidge| both infer their
+% own PRESENT/ABSENT state per time slice and recover tight bounds from
+% within a loose window directly, without requiring |trimAnnotation| as a
+% prerequisite step.
+%
+% |kalmanRidge| (a 2-state switching-Kalman-filter tracker) is the
+% RECOMMENDED method of the two: synthetic validation found
+% |momentumRidge|'s grid-Viterbi design could not be tuned to separate
+% noise from real signal (see snrKalmanRidge.m's docstring for the full
+% comparison). Both are shown here for reference. Neither has yet been
+% validated against real audio.
+
+srwSR7c  = 1000;  srwFB7c = [75 210];  srwDur7c = 1.0;  srwBuf7c = 3;
+[srwSig7c, ~] = makeSRWUpcall(srwSR7c, 0.1);
+rng(12);
+srwWbRMS7c    = 0.1 * sqrt(srwSR7c/2 / 135);
+srwNoiseBuf7c = srwWbRMS7c * randn(round(srwBuf7c * srwSR7c), 1);
+srwFullAudio7c = [srwNoiseBuf7c; srwSig7c; srwNoiseBuf7c];
+srwFullAudio7c = srwFullAudio7c * (0.9 / max(abs(srwFullAudio7c)));
+
+% Loose (Koogu-style) box: wider frequency band and more time padding than
+% the tight box used in Section 7, simulating a fixed-size detector output
+% rather than a tight analyst annotation.
+srwFBLoose7c = [srwFB7c(1) - 40, srwFB7c(2) + 40];
+[annotSRWLoose7c, cleanupSRW7c] = audioToFixture(srwFullAudio7c, srwSR7c, ...
+    srwFBLoose7c, srwDur7c, 'SRW upcall, loose (Koogu-style) box', srwBuf7c);
+
+figLoose7c = figure('Name', 'momentumRidge + kalmanRidge (loose bounds)', ...
+    'Units', 'pixels', 'Position', [50 50 900 260]);
+tloLoose7c = tiledlayout(figLoose7c, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+title(tloLoose7c, '7c. Loose-bounds refinement on SRW upcall (Koogu-style fixed box)', ...
+    'FontWeight', 'bold');
+
+srwDispLoose7c = struct('yLims', [0 250], 'pre', 1, 'post', 1);
+nexttile(tloLoose7c);
+snrRidgeLoose7c = runAndTitle(annotSRWLoose7c, makeParams('ridge', srwDispLoose7c), ...
+    'ridge (assumes whole loose box is signal)');
+nexttile(tloLoose7c);
+snrMomLoose7c = runAndTitle(annotSRWLoose7c, makeParams('momentumRidge', srwDispLoose7c), ...
+    'momentumRidge (own bounds)');
+nexttile(tloLoose7c);
+snrKalLoose7c = runAndTitle(annotSRWLoose7c, makeParams('kalmanRidge', srwDispLoose7c), ...
+    'kalmanRidge (own bounds, RECOMMENDED)');
+fprintf(['  ridge=%.1f dB (loose box, biased low)  momentumRidge=%.1f dB  ' ...
+    'kalmanRidge=%.1f dB\n'], snrRidgeLoose7c, snrMomLoose7c, snrKalLoose7c);
+cleanupSRW7c();
+fprintf('  [PASS] Section 7c complete\n\n');
+
 
 
 
@@ -661,8 +714,8 @@ availableIdx = find(callAvailable);
 nAvailable   = numel(availableIdx);
 fprintf('\n%d/%d call types available.\n', nAvailable, nCallTypes);
 
-methodNames = {'spectrogram', 'spectrogramSlices', 'ridge', ...
-               'synchrosqueeze', 'quantiles', 'nist', 'timeDomain'};
+methodNames = {'spectrogram', 'spectrogramSlices', 'ridge', 'momentumRidge', ...
+               'kalmanRidge', 'synchrosqueeze', 'quantiles', 'nist', 'timeDomain'};
 nMethods    = numel(methodNames);
 snrByMethod = nan(nMethods, nCallTypes);
 

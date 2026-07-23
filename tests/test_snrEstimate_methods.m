@@ -140,6 +140,33 @@ else
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% kalmanRidge (RECOMMENDED method for loose-bounds refinement)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Requires viterbiKalmanPresenceTrack.m and deriveBoundsFromPresenceTrack.m.
+fprintf('--- kalmanRidge ---\n');
+if exist('viterbiKalmanPresenceTrack', 'file') ~= 2 || ...
+   exist('deriveBoundsFromPresenceTrack', 'file') ~= 2
+    fprintf(['  [SKIP] viterbiKalmanPresenceTrack.m / ' ...
+        'deriveBoundsFromPresenceTrack.m not found on path -- ' ...
+        'add them to enable this test.\n']);
+else
+    p = pBase; p.snrType = 'kalmanRidge';
+    snrHigh  = snrEstimate(annotHigh,  p).snr(1);
+    % annotNoise has no real call -- default fallbackMode='looseBounds'
+    % means this should still return a finite (whole-window) value, not
+    % NaN, even though the tracker itself correctly found nothing to track.
+    snrNoise = snrEstimate(annotNoise, p).snr(1);
+    assert(isfinite(snrHigh) && isfinite(snrNoise), ...
+        'kalmanRidge: must be finite even on a no-call clip (looseBounds fallback)');
+    assert(snrHigh > snrNoise + 10, ...
+        sprintf('kalmanRidge: high (%.1f) should exceed noise (%.1f) by >10 dB', snrHigh, snrNoise));
+    assert(snrHigh > inBandSNRdB_psd, ...
+        sprintf('kalmanRidge: %.1f dB should exceed in-band SNR %.1f dB (per-bin geometry)', ...
+        snrHigh, inBandSNRdB_psd));
+    fprintf('  [PASS] high=%.1f dB, noise=%.1f dB (looseBounds fallback on no-call clip)\n', snrHigh, snrNoise);
+end
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% synchrosqueeze
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 fprintf('--- synchrosqueeze ---\n');
@@ -214,6 +241,13 @@ if exist('viterbiRidgeTrackWithPresence', 'file') == 2 && ...
     srwMethods{end+1} = 'momentumRidge';
 else
     fprintf(['  [SKIP] momentumRidge SRW upcall: DP helper functions not ' ...
+        'found on path.\n']);
+end
+if exist('viterbiKalmanPresenceTrack', 'file') == 2 && ...
+   exist('deriveBoundsFromPresenceTrack', 'file') == 2
+    srwMethods{end+1} = 'kalmanRidge';
+else
+    fprintf(['  [SKIP] kalmanRidge SRW upcall: viterbiKalmanPresenceTrack.m not ' ...
         'found on path.\n']);
 end
 

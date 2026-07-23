@@ -70,15 +70,29 @@ function [snr, rmsSignal, rmsNoise, noiseVar, fileInfo, resolvedParams] = snrEst
 %                                    'ridge'
 %                                    'momentumRidge' (switching-state
 %                                                   presence/absence ridge
-%                                                   tracker; see snrMomentumRidge)
+%                                                   tracker; see snrMomentumRidge.
+%                                                   Superseded by kalmanRidge
+%                                                   for loose-bounds
+%                                                   refinement -- kept for
+%                                                   comparison/fallback)
+%                                    'kalmanRidge'  (RECOMMENDED for loose-
+%                                                   bounds refinement:
+%                                                   2-state switching-Kalman-
+%                                                   filter presence/absence
+%                                                   tracker; see
+%                                                   snrKalmanRidge. Falls
+%                                                   back gracefully rather
+%                                                   than returning NaN on
+%                                                   dropout -- see
+%                                                   .fallbackMode below)
 %                                    'synchrosqueeze'
 %                                    'quantiles'    (within-window percentile;
 %                                                   see Miller et al. 2022)
 %                                    'nist'         (frame energy histogram;
 %                                                   NIST 1992 / NIST STNR)
-%              .ridgeParams        Sub-struct for ridge, momentumRidge, and
-%                                  synchrosqueeze (fields used depend on
-%                                  snrType):
+%              .ridgeParams        Sub-struct for ridge, momentumRidge,
+%                                  kalmanRidge, and synchrosqueeze (fields
+%                                  used depend on snrType):
 %                                    .ridgePenalty  tfridge penalty (default 1)
 %                                    .guardBins     bins excluded around ridge
 %                                                   (default 2)
@@ -92,10 +106,37 @@ function [snr, rmsSignal, rmsNoise, noiseVar, fileInfo, resolvedParams] = snrEst
 %                                                   START cost (default 6)
 %                                    .offsetCost_dB momentumRidge: PRESENT->
 %                                                   ABSENT cost (default 3)
-%                                    .globalReferencePercentile  momentumRidge:
-%                                                   clip-wide (not per-frame)
-%                                                   noise-floor quantile for
-%                                                   emission (default 75)
+%                                    .globalReferencePercentile  momentumRidge
+%                                                   and kalmanRidge: clip-wide
+%                                                   (not per-frame) noise-floor
+%                                                   quantile for emission
+%                                                   (default 75)
+%                                    .processNoiseVel_bins2  kalmanRidge:
+%                                                   velocity persistence
+%                                                   (default 0.05; see
+%                                                   viterbiKalmanPresenceTrack)
+%                                    .meanPresentDuration_frames,
+%                                    .meanAbsentDuration_frames  kalmanRidge:
+%                                                   expected dwell times,
+%                                                   set the mode-switch
+%                                                   probabilities (defaults
+%                                                   20, 5)
+%                                    .fallbackMode  kalmanRidge: what to do
+%                                                   on dropout (no call
+%                                                   found at trackable
+%                                                   confidence) --
+%                                                   'looseBounds' (default,
+%                                                   whole-window fallback),
+%                                                   'gridViterbi' (chain to
+%                                                   momentumRidge), or 'nan'
+%                                                   (return NaN as-is). See
+%                                                   snrKalmanRidge -- a
+%                                                   dropout is a real,
+%                                                   calibrated "no call
+%                                                   here" signal, not a
+%                                                   failure, but automation
+%                                                   still needs SOME value
+%                                                   to keep running.
 %              .useLurton          If true, use Lurton (2010, eq. 6.26):
 %                                    SNR = 10*log10((S-N)^2 / noiseVar)
 %                                  If false (default), use simple power ratio:
@@ -599,6 +640,11 @@ switch params.snrType
 
     case 'momentumRidge'
         [rmsSignal, rmsNoise, noiseVar, methodData] = snrMomentumRidge( ...
+            annot.audio, noise.audio, nfft, nOverlap, sampleRate, freq, ...
+            params.calibration, params.ridgeParams);
+
+    case 'kalmanRidge'
+        [rmsSignal, rmsNoise, noiseVar, methodData] = snrKalmanRidge( ...
             annot.audio, noise.audio, nfft, nOverlap, sampleRate, freq, ...
             params.calibration, params.ridgeParams);
 

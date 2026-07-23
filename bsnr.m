@@ -29,7 +29,14 @@
 %   'momentumRidge'      - Switching-state presence/absence ridge tracker;
 %                          penalises sweep acceleration rather than raw
 %                          power/frequency jump, so it can run on loose
-%                          bounds without trimAnnotation (per-bin SNR)
+%                          bounds without trimAnnotation (per-bin SNR).
+%                          Superseded by 'kalmanRidge' for this use case --
+%                          kept for comparison/fallback.
+%   'kalmanRidge'        - RECOMMENDED for loose-bounds refinement: 2-state
+%                          switching-Kalman-filter presence/absence tracker
+%                          (per-bin SNR). Falls back gracefully (default:
+%                          whole-window bounds) rather than returning NaN
+%                          on dropout at very low SNR.
 %   'synchrosqueeze'     - Synchrosqueezed STFT ridge, sharper FM tracking
 %   'quantiles'          - Within-window percentile estimator (no noise window needed)
 %   'nist'               - Frame energy histogram; NIST (1992) STNR

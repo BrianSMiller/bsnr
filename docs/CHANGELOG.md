@@ -2,6 +2,55 @@
 
 ## Unreleased
 
+### New method — kalmanRidge (RECOMMENDED for loose-bounds refinement)
+
+- `kalmanRidge` (`snrKalmanRidge.m` / `viterbiKalmanPresenceTrack.m`) — a
+  genuine 2-state switching-Kalman-filter presence/absence ridge tracker,
+  replacing `momentumRidge` (the grid-Viterbi momentum tracker) as the
+  recommended method for the same problem: recovering tight bounds from
+  a loose detection window (e.g. Koogu's fixed-band, fixed-duration
+  output) without `trimAnnotation` as a prerequisite.
+  `sweep_leakageParams.m` showed `momentumRidge`'s noise/high-SNR
+  separation could not be fixed by tuning `globalReferencePercentile`,
+  `onsetCost_dB`/`offsetCost_dB`, or STFT overlap -- every lever moved
+  both conditions together, the signature of a structural gap (a
+  sustained constant-velocity path costs nothing regardless of whether
+  real emission backs it). `kalmanRidge`'s emission is a genuine
+  log-likelihood ratio (extreme-value corrected for peak-of-nBins
+  selection bias), which resolved this on synthetic fixtures:
+  `sweep_snrBreakdown.m` (N=15 draws/level) showed clean bound recovery
+  down to about -4dB broadband SNR, degrading through -8/-6dB, going
+  mostly silent (not wrong) below about -10dB -- versus `momentumRidge`'s
+  mediocre-but-nonzero accuracy across its entire tested range, never
+  reaching `kalmanRidge`'s precision even at high SNR.
+  `momentumRidge` is kept for comparison/fallback, not removed.
+- Dropout handling: a real, calibrated "no call here" at very low SNR is
+  correct behaviour, not a bug -- but automation still needs a value to
+  keep running. `snrKalmanRidge.m` never returns NaN bounds itself; on
+  dropout it falls back per `params.ridgeParams.fallbackMode`:
+  `'looseBounds'` (default -- whole-window bounds, reusing already-computed
+  peak power), `'gridViterbi'` (chain to `momentumRidge`), or `'nan'`
+  (pipeline handles NaN itself). `methodData.dropoutTriggered` flags this
+  for downstream counting/audit.
+- New diagnostic/validation scripts: `sweep_snrBreakdown.m` (fine SNR
+  sweep, repeated draws, both trackers, reporting dropout rate + bound
+  accuracy rather than just presence fraction -- matches the actual
+  use case of refining bounds for an already-flagged detection, not
+  general presence detection), `compareTrackers_synthetic.m` (both
+  trackers side by side on identical fixtures),
+  `buildSyntheticSweepFixture.m` (fixture-building extracted out of
+  `runSyntheticRidgeTest.m` so both tracker architectures share one
+  source of truth for the synthetic fixture).
+- Corrected `snrMomentumRidge.m`'s docstring, which had claimed real-data
+  (Kerguelen2015 Bm-D) validation that had not actually happened --
+  neither method has yet been validated against real audio, only
+  synthetic chirp-in-noise fixtures with known ground truth.
+- `examples/bsnr_gallery.m`: added `momentumRidge` and `kalmanRidge` to
+  the method-comparison gallery (both were previously missing from the
+  method-name list used there).
+
+### Earlier entries this cycle
+
 ### New method
 
 - `momentumRidge` (`snrMomentumRidge.m`) — switching-state presence/absence

@@ -48,7 +48,13 @@ bsnr/
 │   ├── snrTimeDomain.m             Method: RMS in time domain
 │   ├── snrRidge.m                  Method: spectral ridge tracking
 │   ├── snrMomentumRidge.m          Method: presence/absence ridge tracking
-│   │                                (Viterbi DP, acceleration-penalised)
+│   │                                (grid Viterbi, acceleration-penalised;
+│   │                                superseded by snrKalmanRidge)
+│   ├── snrKalmanRidge.m            Method: presence/absence ridge tracking
+│   │                                (2-state switching Kalman filter;
+│   │                                RECOMMENDED for loose-bounds refinement)
+│   ├── viterbiRidgeTrackWithPresence.m   Grid-Viterbi tracker backing snrMomentumRidge
+│   ├── viterbiKalmanPresenceTrack.m      Switching-Kalman tracker backing snrKalmanRidge
 │   ├── snrSynchrosqueeze.m         Method: synchrosqueezed transform ridge
 │   ├── snrHistogram.m              Method: NIST histogram
 │   ├── snrQuantiles.m              Method: quantile-based noise floor
@@ -172,7 +178,8 @@ All functions accept either a **table** or **struct array** with these fields:
 | `spectrogramSlices`  | snrSpectrogramSlices   | Canonical; matches Miller 2022  |
 | `timeDomain`         | snrTimeDomain          | Simple, fast                    |
 | `ridge`              | snrRidge               | Tonal FM calls (tight bounds)   |
-| `momentumRidge`      | snrMomentumRidge       | Tonal FM calls (loose bounds; own presence/absence inference) |
+| `momentumRidge`      | snrMomentumRidge       | Tonal FM calls (loose bounds; own presence/absence inference). Superseded by kalmanRidge |
+| `kalmanRidge`        | snrKalmanRidge         | RECOMMENDED for loose bounds -- 2-state switching Kalman filter, graceful dropout fallback |
 | `synchrosqueeze`     | snrSynchrosqueeze      | FM calls, sharper TF resolution |
 | `histogram`          | snrHistogram           | NIST broadband formula          |
 | `quantiles`          | snrQuantiles           | Quantile-based noise floor      |

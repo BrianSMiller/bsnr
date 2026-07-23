@@ -29,12 +29,20 @@ function [rmsSignal, rmsNoise, noiseVar, methodData] = snrMomentumRidge( ...
 %
 % Validated (2026-07-23) on synthetic chirp-in-noise fixtures with known
 % ground truth (see test_viterbiRidgeTrackWithPresence_synthetic.m,
-% sweep_accelPenalty.m) and on real Bm-D detections from the Kerguelen2015
-% IWC-SORP annotated library, recovering good bounds at accelPenalty in
-% the 5-10 range for real ocean noise (an order of magnitude higher than
-% the ~0.3 that sufficed for synthetic white noise -- real ambient noise
-% has more structure/colour than idealised Gaussian noise, so a stronger
-% penalty is needed to reject noise-driven apparent drift).
+% sweep_accelPenalty.m, sweep_leakageParams.m). NOT YET validated against
+% real Bm-D audio -- an earlier version of this docstring claimed real-data
+% validation that had not actually happened; corrected here. The synthetic
+% sweeps found this grid-Viterbi tracker's noise/high-SNR separation could
+% not be fixed by tuning globalReferencePercentile, onsetCost_dB/
+% offsetCost_dB, or STFT overlap (every lever moved both conditions
+% together rather than discriminating between them -- see
+% sweep_leakageParams.m). snrKalmanRidge.m (viterbiKalmanPresenceTrack.m),
+% a genuine 2-state switching-Kalman-filter redesign, resolved this on the
+% same synthetic fixtures (clean separation down to ~-6dB broadband SNR,
+% vs no real separation here at any tested parameter setting) and is now
+% the RECOMMENDED method for loose-bounds refinement; this file is kept
+% for comparison/fallback (snrKalmanRidge can chain to it via
+% fallbackMode='gridViterbi') rather than as the primary recommendation.
 %
 % The caller (snrEstimate) applies whichever SNR formula is requested.
 %

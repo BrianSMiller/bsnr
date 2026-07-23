@@ -11,7 +11,7 @@
     ],
     "inputs": [
       {"name": "annot",             "kind": "required",  "type": ["any"],                                                              "purpose": "Annotation struct, struct array, or table"},
-      {"name": "snrType",           "kind": "namevalue", "type": ["char", "choices={'spectrogram','spectrogramSlices','timeDomain','ridge','momentumRidge','synchrosqueeze','quantiles','nist'}"], "purpose": "SNR method"},
+      {"name": "snrType",           "kind": "namevalue", "type": ["char", "choices={'spectrogram','spectrogramSlices','timeDomain','ridge','momentumRidge','kalmanRidge','synchrosqueeze','quantiles','nist'}"], "purpose": "SNR method"},
       {"name": "freq",              "kind": "namevalue", "type": ["double"],                                                           "purpose": "Frequency band [lo hi] Hz"},
       {"name": "nfft",              "kind": "namevalue", "type": ["double", "scalar"],                                                 "purpose": "FFT length in samples"},
       {"name": "nOverlap",          "kind": "namevalue", "type": ["double", "scalar"],                                                 "purpose": "FFT overlap in samples"},
@@ -25,7 +25,7 @@
       {"name": "verbose",           "kind": "namevalue", "type": ["logical", "scalar"],                                                "purpose": "Print progress output"},
       {"name": "calibration",       "kind": "namevalue", "type": ["any"],                                                              "purpose": "Instrument calibration struct"},
       {"name": "removeClicks",      "kind": "namevalue", "type": ["any"],                                                              "purpose": "Click suppression params struct"},
-      {"name": "ridgeParams",       "kind": "namevalue", "type": ["struct"],                                                           "purpose": "Ridge/momentumRidge/synchrosqueeze params"},
+      {"name": "ridgeParams",       "kind": "namevalue", "type": ["struct"],                                                           "purpose": "Ridge/momentumRidge/kalmanRidge/synchrosqueeze params"},
       {"name": "resampleRate",      "kind": "namevalue", "type": ["double", "scalar"],                                                 "purpose": "Resample audio to this rate (Hz)"},
       {"name": "parallelThreshold", "kind": "namevalue", "type": ["double", "scalar"],                                                 "purpose": "Min annotations to trigger parfor"},
       {"name": "plotParams",        "kind": "namevalue", "type": ["any"],                                                              "purpose": "Display parameter overrides struct"},

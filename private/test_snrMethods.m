@@ -426,6 +426,101 @@ else
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% snrKalmanRidge (RECOMMENDED method for loose-bounds refinement)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Requires viterbiKalmanPresenceTrack.m and deriveBoundsFromPresenceTrack.m.
+% Empirically validated via sweep_snrBreakdown.m (N=15 draws/level) before
+% these tests were written -- see snrKalmanRidge.m's docstring for the
+% actual numbers (clean separation to ~-6dB, dropout below ~-10dB).
+
+fprintf('--- snrKalmanRidge ---\n');
+
+if exist('viterbiKalmanPresenceTrack', 'file') ~= 2 || ...
+   exist('deriveBoundsFromPresenceTrack', 'file') ~= 2
+    fprintf(['  [SKIP] viterbiKalmanPresenceTrack.m / ' ...
+        'deriveBoundsFromPresenceTrack.m not found on path -- ' ...
+        'add them to enable this test.\n']);
+else
+    % (1) High-SNR stationary tone: detects cleanly, no dropout, retained
+    % mask honours the same subset/NaN-outside-mask contract as
+    % snrMomentumRidge's own regression guard.
+    [rmsS_k, rmsN_k, nVar_k, krData] = snrKalmanRidge( ...
+        sigAudio, noiseAudio, nfft, nOverlap, sampleRate, freq, []);
+
+    assert(isfinite(rmsS_k) && rmsS_k > 0, ...
+        'snrKalmanRidge: rmsSignal should be positive and finite');
+    assert(isfinite(rmsN_k) && rmsN_k > 0, ...
+        'snrKalmanRidge: rmsNoise should be positive and finite');
+    assert(isfinite(nVar_k) && nVar_k >= 0, ...
+        'snrKalmanRidge: noiseVar should be non-negative and finite');
+    assert(rmsS_k > rmsN_k, ...
+        sprintf('snrKalmanRidge: rmsSignal (%.4g) should exceed rmsNoise (%.4g)', rmsS_k, rmsN_k));
+    assert(~krData.dropoutTriggered, ...
+        'snrKalmanRidge: a high-SNR stationary tone should not trigger dropout');
+    assert(all(krData.retainedMask(:) <= krData.presentMask(:)), ...
+        'snrKalmanRidge: retainedMask must be a subset of presentMask');
+    assert(all(isnan(krData.sigSlicePowers(~krData.retainedMask))), ...
+        'snrKalmanRidge: sigSlicePowers must be NaN outside retainedMask');
+    krMeanHz = mean(krData.ridgeFreq, 'omitnan');
+    assert(abs(krMeanHz - toneHz) < 50, ...
+        sprintf('snrKalmanRidge: mean ridge freq %.1f Hz should be within 50 Hz of tone %.1f Hz', ...
+        krMeanHz, toneHz));
+    fprintf('  [PASS] high-SNR: rmsSignal=%.4g > rmsNoise=%.4g, mean ridge freq=%.1f Hz, dropout=false\n', ...
+        rmsS_k, rmsN_k, krMeanHz);
+
+    % (2) Noise-only: expect dropout (a real, calibrated "no call here"
+    % per sweep_snrBreakdown.m), but the default fallbackMode='looseBounds'
+    % must NOT surface NaN to the caller -- automation has to keep running.
+    lastwarn('');
+    [rmsS_kn, rmsN_kn, ~, krDataNoise] = snrKalmanRidge( ...
+        noiseOnly, noiseAudio, nfft, nOverlap, sampleRate, freq, []);
+    [~, warnId] = lastwarn();
+    assert(krDataNoise.dropoutTriggered, ...
+        'snrKalmanRidge: pure noise should trigger dropout with default params');
+    assert(strcmp(warnId, 'snrKalmanRidge:dropout'), ...
+        'snrKalmanRidge: dropout should raise the snrKalmanRidge:dropout warning');
+    assert(isfinite(rmsS_kn) && isfinite(rmsN_kn), ...
+        'snrKalmanRidge: dropout with fallbackMode=looseBounds must still return finite values, not NaN');
+    assert(strcmp(krDataNoise.fallbackMode, 'looseBounds'), ...
+        'snrKalmanRidge: default fallbackMode should be looseBounds');
+    fprintf('  [PASS] noise-only dropout: rmsSignal=%.4g (looseBounds fallback, not NaN)\n', rmsS_kn);
+
+    % (3) fallbackMode='nan' on the same noise-only case: caller explicitly
+    % wants NaN surfaced rather than a fallback -- must honour that.
+    [rmsS_knan, ~, ~, krDataNan] = snrKalmanRidge( ...
+        noiseOnly, noiseAudio, nfft, nOverlap, sampleRate, freq, [], struct('fallbackMode', 'nan'));
+    assert(krDataNan.dropoutTriggered && isnan(rmsS_knan), ...
+        'snrKalmanRidge: fallbackMode=nan should surface NaN rmsSignal on dropout');
+    fprintf('  [PASS] fallbackMode=nan honoured on dropout\n');
+
+    % (4) fallbackMode='gridViterbi', forced dropout on a fixture the grid
+    % tracker DOES reliably detect (the high-SNR tone) -- isolates the
+    % fallback-chaining logic itself from any ambiguity about whether the
+    % Kalman tracker would have dropped out on this fixture naturally.
+    % meanAbsentDuration_frames=1e6 makes ABSENT->PRESENT astronomically
+    % costly, guaranteeing dropout regardless of signal strength.
+    forceDropoutParams = struct('meanAbsentDuration_frames', 1e6, 'fallbackMode', 'gridViterbi');
+    [rmsS_kgv, ~, ~, krDataGv] = snrKalmanRidge( ...
+        sigAudio, noiseAudio, nfft, nOverlap, sampleRate, freq, [], forceDropoutParams);
+    assert(krDataGv.dropoutTriggered, ...
+        'snrKalmanRidge: meanAbsentDuration_frames=1e6 should force dropout on this test fixture');
+    assert(isfinite(rmsS_kgv) && rmsS_kgv > 0, ...
+        'snrKalmanRidge: gridViterbi fallback should recover a positive finite rmsSignal on a fixture momentumRidge reliably detects');
+    assert(isstruct(krDataGv.fallbackMethodData) && strcmp(krDataGv.fallbackMethodData.method, 'momentumRidge'), ...
+        'snrKalmanRidge: gridViterbi fallback should populate fallbackMethodData from snrMomentumRidge');
+    fprintf('  [PASS] fallbackMode=gridViterbi: forced dropout recovered rmsSignal=%.4g via momentumRidge\n', rmsS_kgv);
+
+    % (5) Narrow band that produces fewer than 3 bins returns NaN gracefully
+    tinyFreq = [198 202];   % redefined locally -- don't rely on momentumRidge's
+                            % block above having run first
+    [rmsS_knb] = snrKalmanRidge( ...
+        sigAudio, noiseAudio, nfft, nOverlap, sampleRate, tinyFreq, []);
+    assert(isscalar(rmsS_knb), ...
+        'snrKalmanRidge: narrow band should return scalar without error');
+    fprintf('  [PASS] narrow band returns scalar (%.4g)\n', rmsS_knb);
+end
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% SRW upcall shared setup (used by both snrSynchrosqueeze and snrRidge)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
