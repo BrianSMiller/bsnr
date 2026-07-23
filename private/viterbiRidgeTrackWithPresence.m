@@ -34,10 +34,43 @@ function [freqTrack, presentMask, pathScore, emissionPresent_dB, Fband] = viterb
 %                   ((k-j) - (j-i))^2, i.e. how much the implied sweep
 %                   rate changed, NOT by the raw jump (k-j) alone.
 %
-% Emission (how much a bin stands out from its own frame's average, after
-% per-bin structural normalisation) is UNCHANGED from the earlier fix --
-% that part was correct; this redesign only changes the TRANSITION
-% structure, adding momentum on top of the existing emission model.
+% EMISSION REDESIGN (2026-07-23, second pass): the original emission
+% (per-bin percentile, then per-FRAME mean-centred) had no absolute
+% reference to actual noise power at all -- by construction, roughly
+% half the bins in every single frame were positive, present or not,
+% since each frame was centred on its own mean. That meant onsetCost_dB
+% was being compared against a quantity engineered to spike above
+% threshold by chance in any wide-enough band, in any frame -- the exact
+% multiple-comparisons failure mode this whole momentum design was meant
+% to avoid, just relocated into the emission term instead of the
+% transition term. Empirically (see test_viterbiRidgeTrackWithPresence_
+% synthetic.m), this let the tracker ride a free, constant-velocity path
+% (accel=0 forever, since velocity never changes) through pure noise --
+% fracFramesPresent for a noise-only clip was ~0.88, barely below the
+% ~0.93 for a real high-SNR sweep. Constant velocity, including v=0, is
+% NOT evidence of a real call on its own; only sustained genuine emission
+% above an absolute noise floor is.
+%
+% Fix: emissionPresent_dB is now dB ABOVE A SINGLE reference power taken
+% from across the WHOLE clip (all bins x all frames in searchBand_Hz),
+% not per-frame, not per-bin. A real FM sweep occupies only a small
+% fraction of this 2-D (bin, frame) area -- at any instant it sits in
+% ~1 of nBins bins -- so as long as the band has more than a handful of
+% bins, even a generous quantile (see globalReferencePercentile) safely
+% estimates the ambient noise floor without needing a separate noise
+% clip that might itself contain leaked signal. This gives onsetCost_dB
+% and the accumulated emission along a path something real to be
+% compared against, instead of a per-frame-relative quantity that spikes
+% above threshold by construction.
+%
+% This does NOT replace the acceleration penalty -- it complements it.
+% The acceleration penalty grounds the TRANSITION structure in the
+% physical dynamics of a sweep (finite, roughly continuous slope); the
+% global noise floor grounds the EMISSION in the actual noise level of
+% this clip. Neither alone is sufficient: acceleration alone lets a
+% free-riding constant-velocity noise path through (the bug this fixes);
+% emission alone (any per-frame/per-bin threshold) reintroduces the
+% multiple-comparisons problem this design exists to avoid.
 %
 % USAGE:
 %   [freqTrack, presentMask] = viterbiRidgeTrackWithPresence(S, F, [40 100])
@@ -49,15 +82,29 @@ function [freqTrack, presentMask, pathScore, emissionPresent_dB, Fband] = viterb
 %   searchBand_Hz  [fLo fHi]
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   'binReferencePercentile' - default 50 (median). Per-bin structural
-%       normalisation only -- not the presence signal itself.
+%   'globalReferencePercentile' - default 75. Single scalar quantile of
+%       Sband(:) (ALL bins x ALL frames in searchBand_Hz, not per-frame,
+%       not per-bin) used as the noise-floor reference for emission. 75
+%       (upper quartile) assumes the call occupies well under a quarter
+%       of the (bin, frame) area -- true whenever nBins is more than a
+%       handful, since the call sits in ~1 bin per frame regardless of
+%       how many frames it spans. If searchBand_Hz is narrow (few bins),
+%       lower this towards 50 (median), since the call's bin-occupancy
+%       fraction of the total area grows as nBins shrinks. Raise it
+%       (e.g. towards 90) for very narrowband, low-duty-cycle calls in a
+%       wide search band, to push the floor up closer to true ambient
+%       noise and reject more spurious noise peaks. Replaces the old
+%       'binReferencePercentile', which normalised per-bin then
+%       per-frame and had no absolute noise reference at all.
 %   'accelPenalty' - default 0.3. Cost per (bin/frame^2) of squared
-%       acceleration. This is now the PRIMARY control on noise rejection
-%       -- raise it to demand smoother, more physically plausible sweeps;
-%       lower it if real calls with legitimately variable sweep rate are
-%       being rejected as "too jumpy." Replaces maxJumpHzPerFrame/
-%       jumpPenaltyShape from the previous version -- raw jump magnitude
-%       is no longer penalised directly, only CHANGE in the implied rate.
+%       acceleration. Controls how strictly the tracked trajectory must
+%       behave like a real sweep (smoothly varying slope) once emission
+%       has already identified where real signal power is; raise it to
+%       demand smoother, more physically plausible sweeps, lower it if
+%       real calls with legitimately variable sweep rate are being
+%       rejected as "too jumpy." Does NOT by itself reject a sustained
+%       constant-velocity path with no real emission behind it -- that
+%       is the global noise floor's job, not this parameter's.
 %   'onsetCost_dB' - default 6. One-time cost, ABSENT->START.
 %   'offsetCost_dB' - default 3. One-time cost, (START or PAIR)->ABSENT.
 %
@@ -66,26 +113,32 @@ function [freqTrack, presentMask, pathScore, emissionPresent_dB, Fband] = viterb
 %                (START or PAIR), NaN where ABSENT
 %   presentMask  1 x nFrames, logical
 %   pathScore    scalar, cumulative score (not comparable across clips)
-%   emissionPresent_dB  nBins x nFrames, the actual within-frame
-%                peakiness matrix the tracker scores against -- pass this
-%                (and Fband) to plotRidgeTrack to see what the algorithm
-%                is actually looking at, rather than the raw spectrogram.
+%   emissionPresent_dB  nBins x nFrames, dB above the single clip-wide
+%                noise-floor reference -- pass this (and Fband) to
+%                plotRidgeTrack to see what the algorithm is actually
+%                looking at, rather than the raw spectrogram.
 %   Fband        the frequency axis (Hz) matching emissionPresent_dB's
 %                rows (i.e. F restricted to searchBand_Hz) -- needed to
 %                plot the emission matrix with correct frequency labels.
 %
-% NOT YET RUN against real or synthetic data -- this is a genuine
-% structural redesign, not a parameter change, and the pair-state
-% bookkeeping (index encoding/decoding, backtracking through three state
-% tiers) is exactly the kind of thing that risks an off-by-one bug
-% without execution to check against. Re-run
-% test_viterbiRidgeTrackWithPresence_synthetic.m (unchanged -- same
-% input/output interface) as the first check, before anything else.
+% RE-VALIDATE against test_viterbiRidgeTrackWithPresence_synthetic.m and
+% sweep_accelPenalty.m after this change -- the emission redesign should
+% substantially cut noiseOnly_fracPresent across the accelPenalty sweep
+% (it was previously ~0.86-0.93 in ALL conditions, i.e. barely
+% discriminating noise from signal at all); if it doesn't move, the
+% noise-floor fix didn't address the actual leak and the transition
+% structure needs another look, not just this emission change.
 %
-% B. Miller, AAD, 2026 (state-space/momentum design), drafted with Claude
+% Still not yet re-validated against real Kerguelen2015 Bm-D audio after
+% this emission redesign -- accelPenalty's real-data range (5-10, per
+% snrMomentumRidge.m) was tuned against the OLD emission and may need
+% re-tuning now that emission has an absolute reference.
+%
+% B. Miller, AAD, 2026 (state-space/momentum design + global noise-floor
+% emission fix), drafted with Claude
 
 p = inputParser;
-addParameter(p, 'binReferencePercentile', 50, @(x) isnumeric(x) && isscalar(x) && x > 0 && x < 100);
+addParameter(p, 'globalReferencePercentile', 75, @(x) isnumeric(x) && isscalar(x) && x > 0 && x < 100);
 addParameter(p, 'accelPenalty', 0.3, @(x) isnumeric(x) && isscalar(x) && x >= 0);
 addParameter(p, 'onsetCost_dB', 6, @(x) isnumeric(x) && isscalar(x));
 addParameter(p, 'offsetCost_dB', 3, @(x) isnumeric(x) && isscalar(x));
@@ -104,11 +157,18 @@ end
 
 Sband = S(bandMask, :);
 
-%% Emission: within-frame peakiness (unchanged from the earlier fix)
-binRef = prctile(Sband, opt.binReferencePercentile, 2);
-normPower_dB = 10*log10(Sband + eps) - 10*log10(binRef + eps);
-frameMean_dB = mean(normPower_dB, 1);
-emissionPresent_dB = normPower_dB - frameMean_dB;  % nBins x nFrames
+%% Emission: dB above a SINGLE clip-wide noise-floor reference
+% One scalar reference from the whole (bin, frame) population in
+% searchBand_Hz -- NOT per-frame, NOT per-bin. A real sweep occupies
+% only ~1 of nBins bins at any instant, so this quantile is a genuine
+% estimate of ambient noise level as long as nBins isn't tiny (see
+% globalReferencePercentile docs above for how to adjust for narrow
+% bands). Unlike the old per-frame-mean-centred version, a true
+% noise-only clip should now sit at or below ~0 dB almost everywhere,
+% not spike above threshold in roughly half of every frame by
+% construction.
+globalRef = prctile(Sband(:), opt.globalReferencePercentile);
+emissionPresent_dB = 10*log10(Sband + eps) - 10*log10(globalRef + eps);  % nBins x nFrames
 
 %% State indexing
 % 1 = ABSENT

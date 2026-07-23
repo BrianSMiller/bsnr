@@ -92,9 +92,10 @@ function [snr, rmsSignal, rmsNoise, noiseVar, fileInfo, resolvedParams] = snrEst
 %                                                   START cost (default 6)
 %                                    .offsetCost_dB momentumRidge: PRESENT->
 %                                                   ABSENT cost (default 3)
-%                                    .binReferencePercentile  momentumRidge:
-%                                                   per-bin normalisation
-%                                                   percentile (default 50)
+%                                    .globalReferencePercentile  momentumRidge:
+%                                                   clip-wide (not per-frame)
+%                                                   noise-floor quantile for
+%                                                   emission (default 75)
 %              .useLurton          If true, use Lurton (2010, eq. 6.26):
 %                                    SNR = 10*log10((S-N)^2 / noiseVar)
 %                                  If false (default), use simple power ratio:

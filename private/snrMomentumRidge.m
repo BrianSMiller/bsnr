@@ -68,11 +68,17 @@ function [rmsSignal, rmsNoise, noiseVar, methodData] = snrMomentumRidge( ...
 %                                    (default 6).
 %                 .offsetCost_dB     One-time cost, PRESENT->ABSENT
 %                                    (default 3).
-%                 .binReferencePercentile  Per-bin structural
-%                                    normalisation percentile (default 50,
-%                                    median -- momentum, not this
-%                                    percentile, does the noise-rejection
-%                                    work; see viterbiRidgeTrackWithPresence).
+%                 .globalReferencePercentile  Single clip-wide (all bins
+%                                    x all frames in freq) noise-floor
+%                                    quantile for emission (default 75 --
+%                                    NOT per-frame/per-bin like the old
+%                                    binReferencePercentile; see
+%                                    viterbiRidgeTrackWithPresence for the
+%                                    2026-07-23 emission redesign this
+%                                    replaces and why the old per-frame
+%                                    version let noise-only clips through
+%                                    at a near-identical rate to real
+%                                    high-SNR calls).
 %
 % OUTPUTS
 %   rmsSignal   Mean power at the tracked ridge, over PRESENT frames only
@@ -104,7 +110,7 @@ function [rmsSignal, rmsNoise, noiseVar, methodData] = snrMomentumRidge( ...
 %                                    PRESENT frames only (NaN elsewhere)
 %                 .noiseSlicePowers  Per-slice noise power from noiseAudio
 %                 .paramsUsed        accelPenalty/onsetCost_dB/
-%                                    offsetCost_dB/binReferencePercentile
+%                                    offsetCost_dB/globalReferencePercentile
 %                                    actually used, for reproducibility
 %
 % NOT YET verified against bsnr's own test suite (test_snrEstimate_*.m) --
@@ -131,8 +137,8 @@ end
 if ~isfield(params, 'offsetCost_dB') || isempty(params.offsetCost_dB)
     params.offsetCost_dB = 3;
 end
-if ~isfield(params, 'binReferencePercentile') || isempty(params.binReferencePercentile)
-    params.binReferencePercentile = 50;
+if ~isfield(params, 'globalReferencePercentile') || isempty(params.globalReferencePercentile)
+    params.globalReferencePercentile = 75;
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -169,7 +175,7 @@ end
     'accelPenalty', params.accelPenalty, ...
     'onsetCost_dB', params.onsetCost_dB, ...
     'offsetCost_dB', params.offsetCost_dB, ...
-    'binReferencePercentile', params.binReferencePercentile);
+    'globalReferencePercentile', params.globalReferencePercentile);
 
 bounds = deriveBoundsFromPresenceTrack(sT, ridgeFreq, presentMask);
 

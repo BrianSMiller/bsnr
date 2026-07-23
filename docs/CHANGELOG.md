@@ -11,13 +11,35 @@
   does) or thresholding raw power. Runs directly on loose bounds (e.g.
   Koogu fixed-band output) without `trimAnnotation` as a prerequisite.
   Wired into `snrEstimateImpl`'s method dispatch and `params.ridgeParams`.
-  **Depends on `viterbiRidgeTrackWithPresence.m` and
-  `deriveBoundsFromPresenceTrack.m`, which are not yet in this repo — see
-  integration notes.**
+  Depends on `viterbiRidgeTrackWithPresence.m` and
+  `deriveBoundsFromPresenceTrack.m` (both now present in `private/`),
+  plus the diagnostic/validation harness `runSyntheticRidgeTest.m`,
+  `plotRidgeTrack.m`, `test_viterbiRidgeTrackWithPresence_synthetic.m`,
+  `sweep_accelPenalty.m`, `computeSpectrogramWindow.m`.
 - `plotBandSlicePower.m`/`plotBandHistogram.m` — updated to treat NaN
   slice powers (ABSENT frames) as missing rather than flooring them to
   `eps`, so `momentumRidge` results display as gaps/exclusions rather than
   spurious low-power spikes.
+
+### Bug fix — momentumRidge noise leakage
+
+- `viterbiRidgeTrackWithPresence.m` — the initial emission calculation
+  (per-bin percentile, then per-frame mean-centred) had no absolute
+  reference to actual noise power: roughly half the bins in every frame
+  were positive by construction, present or not. Combined with the
+  acceleration penalty only costing *changes* in sweep rate (a sustained
+  constant velocity, including v=0, is free forever), this let the
+  tracker ride a free path through pure noise —
+  `test_viterbiRidgeTrackWithPresence_synthetic.m` showed
+  `fracFramesPresent` ~0.88 for a noise-only clip vs. ~0.93 for a real
+  high-SNR sweep, i.e. barely discriminating at all. Fixed: emission is
+  now dB above a single clip-wide (`globalReferencePercentile`, default
+  75th percentile of all bins x all frames in the search band) noise
+  floor, not a per-frame-relative quantity. Renamed
+  `binReferencePercentile` → `globalReferencePercentile` throughout
+  (`snrMomentumRidge.m`, `snrEstimateImpl.m` docs). Real-data
+  `accelPenalty` range (previously 5-10) may need re-tuning against the
+  new emission via `sweep_accelPenalty.m`.
 
 ## v0.3.0-beta — 2026-04-24
 

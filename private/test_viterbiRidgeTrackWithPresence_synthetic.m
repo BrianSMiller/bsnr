@@ -14,7 +14,8 @@ CONDITIONS = {
 ACCEL_PENALTY = 10;  % adjust here, or use sweep_accelPenalty.m for a systematic search
 
 results = table();
-
+figure;
+tl = tiledlayout('flow');
 for c = 1:size(CONDITIONS, 1)
     label = CONDITIONS{c, 1};
     sweepAmplitude = CONDITIONS{c, 2};
@@ -25,7 +26,7 @@ for c = 1:size(CONDITIONS, 1)
         r.bounds.t0, r.bounds.tEnd, r.bounds.fLow, r.bounds.fHigh, ...
         'VariableNames', {'condition', 'sweepAmplitude', 'fracFramesPresent', ...
         'recovered_t0', 'recovered_tEnd', 'recovered_fLow', 'recovered_fHigh'})]; %#ok<AGROW>
-
+    nexttile;
     plotRidgeTrack(r.T, r.freqTrack, r.presentMask, r.bounds, ...
         'emissionMatrix', r.emissionPresent_dB, 'Fband', r.Fband, ...
         'title', sprintf('SYNTHETIC: %s (true t0=%.1f tEnd=%.1f, freq=[%d %d]Hz)', ...
