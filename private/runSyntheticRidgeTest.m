@@ -1,15 +1,14 @@
 function result = runSyntheticRidgeTest(sweepAmplitude, varargin)
 % runSyntheticRidgeTest  Build a known synthetic chirp-in-noise fixture,
-% run it through the REAL pipeline (computeSpectrogramWindow's actual
-% audioread path, then viterbiRidgeTrackWithPresence, then
-% deriveBoundsFromPresenceTrack), and return everything needed to either
-% inspect one run in detail or tabulate results across a parameter sweep.
+% run it through viterbiRidgeTrackWithPresence (the grid-Viterbi
+% momentum tracker) then deriveBoundsFromPresenceTrack, and return
+% everything needed to either inspect one run in detail or tabulate
+% results across a parameter sweep.
 %
-% Extracted from test_viterbiRidgeTrackWithPresence_synthetic.m so the
-% fixture-building logic has ONE source of truth, used by both the
-% single-condition test and any systematic sweep (e.g. over accelPenalty)
-% -- duplicating this across scripts would drift out of sync exactly like
-% the earlier gradcam_trim/rCNN loaders would have if not shared.
+% Fixture-building itself lives in buildSyntheticSweepFixture.m (shared
+% with viterbiKalmanPresenceTrack's own comparison script,
+% compareTrackers_synthetic.m) -- this function is now just that fixture
+% plus this ONE tracker's own call and packaging.
 %
 % USAGE:
 %   result = runSyntheticRidgeTest(1.0)  % moderate SNR, all other defaults
@@ -20,15 +19,9 @@ function result = runSyntheticRidgeTest(sweepAmplitude, varargin)
 %                    (0 = noise only, matching test script's conditions)
 %
 % OPTIONAL NAME-VALUE ARGUMENTS
-%   'fs', 'f0', 'f1', 'callDur_s', 'pad_s', 'searchBand' - fixture
-%       parameters, defaults match test_viterbiRidgeTrackWithPresence_synthetic.m
-%   'winLen_s', 'overlapPrc' - passed through to computeSpectrogramWindow
-%       (defaults 0.5, 85 -- computeSpectrogramWindow's own defaults).
-%       Higher overlapPrc means more temporally-correlated noise between
-%       neighbouring frames, which can itself sustain spuriously smooth
-%       "present" runs independent of any emission/acceleration tuning --
-%       vary this to check whether STFT overlap is a leakage driver in
-%       its own right, not just accelPenalty/globalReferencePercentile.
+%   'fs', 'f0', 'f1', 'callDur_s', 'pad_s', 'searchBand', 'winLen_s',
+%   'overlapPrc' - fixture parameters, passed through to
+%       buildSyntheticSweepFixture.m
 %   Any other name-value pair is passed through to
 %       viterbiRidgeTrackWithPresence (e.g. 'accelPenalty', 'onsetCost_dB')
 %
@@ -57,50 +50,21 @@ opt = p.Results;
 trackerParams = [fieldnames(p.Unmatched), struct2cell(p.Unmatched)]';
 trackerParams = trackerParams(:)';
 
-trueT0 = opt.pad_s;
-trueTEnd = opt.pad_s + opt.callDur_s;
-trueFLow = min(opt.f0, opt.f1);
-trueFHigh = max(opt.f0, opt.f1);
-
-%% Build synthetic audio: [noise, sweep, noise]
-t = (0:1/opt.fs:opt.callDur_s)';
-sweep = sweepAmplitude * chirp(t, opt.f0, opt.callDur_s, opt.f1);
-
-noiseRMS = 1.0;
-padSamples = round(opt.pad_s * opt.fs);
-noiseBefore = noiseRMS * randn(padSamples, 1);
-noiseAfter = noiseRMS * randn(padSamples, 1);
-sweepNoise = noiseRMS * randn(length(sweep), 1);
-
-audioData = [noiseBefore; sweep + sweepNoise; noiseAfter];
-
-%% Write to a real temp wav file (same convention as bsnr_gallery's audioToFixture)
-tmpDir = tempname();
-mkdir(tmpDir);
-wavPath = fullfile(tmpDir, 'synthetic_test.wav');
-peak = max(abs(audioData));
-if peak > 0
-    audioData = audioData * (0.9 / peak);
-end
-audiowrite(wavPath, audioData, opt.fs);
-
-%% Run the actual pipeline
-loosePadding = 2;
-[S, F, T] = computeSpectrogramWindow(wavPath, trueT0 - loosePadding, trueTEnd + loosePadding, ...
-    'padding_s', 0, 'winLen_s', opt.winLen_s, 'overlapPrc', opt.overlapPrc);
+fixture = buildSyntheticSweepFixture(sweepAmplitude, ...
+    'fs', opt.fs, 'f0', opt.f0, 'f1', opt.f1, 'callDur_s', opt.callDur_s, ...
+    'pad_s', opt.pad_s, 'searchBand', opt.searchBand, ...
+    'winLen_s', opt.winLen_s, 'overlapPrc', opt.overlapPrc);
 
 [freqTrack, presentMask, pathScore, emissionPresent_dB, Fband] = ...
-    viterbiRidgeTrackWithPresence(S, F, opt.searchBand, trackerParams{:});
+    viterbiRidgeTrackWithPresence(fixture.S, fixture.F, fixture.searchBand, trackerParams{:});
 
-bounds = deriveBoundsFromPresenceTrack(T, freqTrack, presentMask);
-
-rmdir(tmpDir, 's');
+bounds = deriveBoundsFromPresenceTrack(fixture.T, freqTrack, presentMask);
 
 %% Package result
-result.trueT0 = trueT0;
-result.trueTEnd = trueTEnd;
-result.trueFLow = trueFLow;
-result.trueFHigh = trueFHigh;
+result.trueT0 = fixture.trueT0;
+result.trueTEnd = fixture.trueTEnd;
+result.trueFLow = fixture.trueFLow;
+result.trueFHigh = fixture.trueFHigh;
 result.bounds = bounds;
 result.fracFramesPresent = sum(presentMask) / numel(presentMask);
 result.freqTrack = freqTrack;
@@ -108,8 +72,8 @@ result.presentMask = presentMask;
 result.pathScore = pathScore;
 result.emissionPresent_dB = emissionPresent_dB;
 result.Fband = Fband;
-result.S = S;
-result.F = F;
-result.T = T;
+result.S = fixture.S;
+result.F = fixture.F;
+result.T = fixture.T;
 
 end
