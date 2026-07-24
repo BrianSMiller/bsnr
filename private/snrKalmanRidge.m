@@ -38,12 +38,11 @@ function [rmsSignal, rmsNoise, noiseVar, methodData] = snrKalmanRidge( ...
 % guessing -- sweep_snrBreakdown.m confirms this is real, calibrated
 % behaviour (dropout rate climbs sharply below about -8dB, not a random
 % failure), and a silent/NaN result is preferable to a confidently wrong
-% one for a downstream CDE pipeline. But an automated pipeline still
-% needs SOME bounds/SNR value to keep running, so on dropout this
-% function falls back per params.fallbackMode (see below) rather than
-% ever returning NaN bounds itself, and flags the fallback in methodData
-% so it can be counted/audited downstream, not silently mixed in with
-% genuine detections.
+% one for a downstream CDE pipeline. So the DEFAULT is to return NaN on
+% dropout -- no guessing unless you explicitly ask for one. Set
+% params.fallbackMode to opt in (see below), and check
+% methodData.dropoutTriggered either way so a fallback result never gets
+% silently mixed in with genuine detections.
 %
 % INPUTS
 %   sigAudio    Signal audio samples (column vector) -- may be a LOOSE
@@ -67,36 +66,31 @@ function [rmsSignal, rmsNoise, noiseVar, methodData] = snrKalmanRidge( ...
 %                                    (default 20)
 %                 .meanAbsentDuration_frames  see viterbiKalmanPresenceTrack
 %                                    (default 5)
-%                 .fallbackMode      What to do on dropout (no detection):
-%                                    'looseBounds' (default) -- treat the
-%                                       WHOLE window as the call (same
-%                                       convention as Koogu's own
-%                                       fixed-box assumption, i.e. no
-%                                       refinement rather than a wrong
-%                                       one), reusing the per-frame peak
-%                                       power the Kalman tracker already
-%                                       computed for every frame
-%                                       regardless of its presence
-%                                       decision (no extra work).
-%                                     'gridViterbi' -- chain to
-%                                       snrMomentumRidge's tracker as a
-%                                       second attempt, accepting its
-%                                       (typically looser, but nonzero-
-%                                       across-the-whole-tested-range)
-%                                       bounds instead of NaN. Its own
-%                                       params can be set via
-%                                       .gridViterbiParams (same fields
-%                                       as ridgeParams for 'momentumRidge').
-%                                     'nan' -- return NaN bounds/rmsSignal
-%                                       as-is, no fallback. Only use this
-%                                       if the calling pipeline explicitly
-%                                       handles NaN itself.
+%                 .fallbackMode      What to do on dropout (no detection).
+%                                    Default '' (OFF -- return NaN, no
+%                                    guessing). Set to the name of ANY
+%                                    other snrType (e.g. 'spectrogram',
+%                                    'momentumRidge', 'ridge') to fall back
+%                                    to that method's result instead,
+%                                    dispatched through the SAME method
+%                                    table snrEstimateImpl itself uses
+%                                    (dispatchSnrMethod.m) -- not a bespoke
+%                                    reimplementation, and with that
+%                                    method's own default parameters (kept
+%                                    simple; no separate fallback-specific
+%                                    parameter set). 'spectrogram' is a
+%                                    reasonable choice: it assumes the
+%                                    whole window is the call, the same
+%                                    assumption a fixed-box detector like
+%                                    Koogu already made, so falling back to
+%                                    it is "no refinement" rather than a
+%                                    wrong one.
 %
 % OUTPUTS
 %   rmsSignal   Mean power at the tracked ridge (linear), over the
 %               retained run (see methodData.retainedMask) -- or, on
-%               dropout with fallbackMode='looseBounds', mean peak power
-%               across the WHOLE window (every frame counted).
+%               dropout with a fallbackMode set, whatever that method
+%               reports; NaN if fallbackMode is left off (default).
 %   rmsNoise    Mean off-ridge noise power from noiseAudio (linear),
 %               same convention as snrRidge/snrMomentumRidge
 %   noiseVar    Variance of off-ridge noise power across noiseAudio slices
@@ -106,25 +100,28 @@ function [rmsSignal, rmsNoise, noiseVar, methodData] = snrKalmanRidge( ...
 %                                    NaN where inferred ABSENT
 %                 .presentMask       RAW tracker output (diagnostic only)
 %                 .retainedMask      frames actually used for rmsSignal
-%                 .t0, .tEnd, .fLow, .fHigh   Bounds (whole-window bounds
-%                                    if fallbackMode='looseBounds' triggered)
+%                 .t0, .tEnd, .fLow, .fHigh   Bounds (whole-window/whole-
+%                                    band bounds if a fallback method has
+%                                    no bounds concept of its own, e.g.
+%                                    'spectrogram')
 %                 .logLik            Kalman tracker's accumulated
-%                                    log-likelihood (NaN if fallback used
-%                                    a different tracker)
+%                                    log-likelihood (meaningful even on
+%                                    dropout -- more negative = more
+%                                    confidently "no call here")
 %                 .dropoutTriggered  true if viterbiKalmanPresenceTrack
 %                                    found no PRESENT run at all -- COUNT
 %                                    /AUDIT this in the CDE pipeline rather
 %                                    than treating it as a normal detection
 %                 .fallbackMode      which fallback was used (only
 %                                    meaningful if dropoutTriggered)
-%                 .fallbackMethodData  snrMomentumRidge's own methodData,
-%                                    present only when
-%                                    fallbackMode='gridViterbi' was
-%                                    actually used
+%                 .fallbackMethodData  the fallback method's own
+%                                    methodData, present only when a
+%                                    fallback actually fired
 %                 .sliceSnrdB, .sigSlicePowers, .noiseSlicePowers,
 %                 .paramsUsed        as in snrMomentumRidge
 %
-% See also viterbiKalmanPresenceTrack, snrMomentumRidge, snrEstimate
+% See also viterbiKalmanPresenceTrack, snrMomentumRidge, dispatchSnrMethod,
+% snrEstimate
 %
 % B. Miller, AAD, 2026, drafted with Claude
 
@@ -147,10 +144,7 @@ if ~isfield(params, 'meanAbsentDuration_frames') || isempty(params.meanAbsentDur
     params.meanAbsentDuration_frames = 5;
 end
 if ~isfield(params, 'fallbackMode') || isempty(params.fallbackMode)
-    params.fallbackMode = 'looseBounds';
-end
-if ~isfield(params, 'gridViterbiParams') || isempty(params.gridViterbiParams)
-    params.gridViterbiParams = struct();
+    params.fallbackMode = '';   % off by default -- opt in explicitly
 end
 
 [sigPsd,   sF, sT] = computeSpectrogram(sigAudio,   nfft, nOverlap, sampleRate);
@@ -204,47 +198,53 @@ if ~dropoutTriggered
     rmsSignal = mean(sigSlicePowers, 'omitnan');
 
 else
-    %% Dropout: no PRESENT run found at all. Never return NaN bounds --
-    % fall back per params.fallbackMode so automation keeps running, and
-    % flag it clearly for downstream counting/audit.
+    %% Dropout: no PRESENT run found at all. params.fallbackMode is OFF
+    % ('') by default -- dropout is a real, calibrated "no call here"
+    % signal (see sweep_snrBreakdown.m), and NaN is preferable to a
+    % confident guess unless the caller explicitly opts into a fallback.
     retainedMask = false(1, nSlices);
     sigSlicePowers = nan(nSlices, 1);
 
-    switch params.fallbackMode
-        case 'looseBounds'
-            % Treat the WHOLE window as the call -- no refinement, same
-            % assumption Koogu's own fixed box already made. Reuses the
-            % per-frame peak power the Kalman tracker computed for every
-            % frame regardless of its presence decision (no extra work).
-            [peakPower, peakBinIdx] = max(sigBand, [], 1);
-            sigSlicePowers = peakPower(:);
-            rmsSignal = mean(sigSlicePowers, 'omitnan');
-            bounds.t0 = sT(1);
-            bounds.tEnd = sT(end);
-            bounds.fLow = min(fBand(peakBinIdx));
-            bounds.fHigh = max(fBand(peakBinIdx));
-            ridgeFreq = fBand(peakBinIdx);   % report for diagnostic/plotting continuity
-            retainedMask = true(1, nSlices);
+    if isempty(params.fallbackMode)
+        rmsSignal = nan;
 
-        case 'gridViterbi'
-            [rmsSignal, ~, ~, fallbackMethodData] = snrMomentumRidge( ...
-                sigAudio, noiseAudio, nfft, nOverlap, sampleRate, freq, metadata, ...
-                params.gridViterbiParams);
+    else
+        % Generic fallback: params.fallbackMode names any OTHER snrType
+        % (e.g. 'spectrogram', 'momentumRidge', 'ridge'), dispatched
+        % through the SAME method table snrEstimateImpl itself uses --
+        % not a bespoke reimplementation. Default params for that method
+        % (empty ridgeParams) -- keep it simple, no separate
+        % fallback-specific parameter set to maintain.
+        [rmsSignal, ~, ~, fallbackMethodData] = dispatchSnrMethod( ...
+            sigAudio, noiseAudio, nfft, nOverlap, sampleRate, freq, ...
+            metadata, params.fallbackMode, struct());
+
+        % Not every method's methodData carries t0/tEnd/fLow/fHigh (e.g.
+        % 'spectrogram' doesn't produce bounds at all, by design -- it
+        % assumes the whole window). Fall back to whole-window/whole-band
+        % bounds in that case, which is the correct read for those methods.
+        if isfield(fallbackMethodData, 't0')
             bounds.t0 = fallbackMethodData.t0;
             bounds.tEnd = fallbackMethodData.tEnd;
             bounds.fLow = fallbackMethodData.fLow;
             bounds.fHigh = fallbackMethodData.fHigh;
+        else
+            bounds.t0 = sT(1);
+            bounds.tEnd = sT(end);
+            bounds.fLow = freq(1);
+            bounds.fHigh = freq(2);
+        end
+        if isfield(fallbackMethodData, 'sigSlicePowers')
             sigSlicePowers = fallbackMethodData.sigSlicePowers;
+        end
+        if isfield(fallbackMethodData, 'retainedMask')
             retainedMask = fallbackMethodData.retainedMask;
+        else
+            retainedMask = true(1, nSlices);   % whole-window methods: everything "retained"
+        end
+        if isfield(fallbackMethodData, 'ridgeFreq')
             ridgeFreq = fallbackMethodData.ridgeFreq;
-
-        case 'nan'
-            rmsSignal = nan;
-
-        otherwise
-            error('snrKalmanRidge:badFallbackMode', ...
-                'Unknown fallbackMode ''%s'' -- expected ''looseBounds'', ''gridViterbi'', or ''nan''.', ...
-                params.fallbackMode);
+        end
     end
 end
 
@@ -266,10 +266,17 @@ methodData.noiseSlicePowers   = noiseSlicePowers;
 methodData.paramsUsed         = params;
 
 if dropoutTriggered
-    warning('snrKalmanRidge:dropout', ...
-        ['No call detected at trackable confidence (logLik=%.2g) -- falling back ' ...
-        'to fallbackMode=''%s''. Count/audit this in the CDE pipeline rather than ' ...
-        'treating it as a normal detection.'], logLik, params.fallbackMode);
+    if isempty(params.fallbackMode)
+        warning('snrKalmanRidge:dropout', ...
+            ['No call detected at trackable confidence (logLik=%.2g) -- returning NaN. ' ...
+            'Count/audit this in the CDE pipeline. Set params.ridgeParams.fallbackMode to ' ...
+            'another snrType (e.g. ''spectrogram'') to get a value instead of NaN.'], logLik);
+    else
+        warning('snrKalmanRidge:dropout', ...
+            ['No call detected at trackable confidence (logLik=%.2g) -- falling back ' ...
+            'to fallbackMode=''%s''. Count/audit this in the CDE pipeline rather than ' ...
+            'treating it as a normal detection.'], logLik, params.fallbackMode);
+    end
 end
 
 end

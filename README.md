@@ -22,7 +22,7 @@ MATLAB toolbox for estimating signal-to-noise ratio of bioacoustic detections fr
 | Time domain | `'timeDomain'` | Any bandwidth | Bandpass FIR, mean instantaneous power |
 | Ridge | `'ridge'` | FM tonal | `tfridge` dominant ridge; per-bin SNR |
 | Momentum ridge | `'momentumRidge'` | FM tonal, loose bounds | Switching-state presence/absence ridge tracker (Viterbi DP on sweep dynamics); per-bin SNR. Superseded by kalmanRidge for loose-bounds refinement -- kept for comparison/fallback |
-| Kalman ridge | `'kalmanRidge'` | FM tonal, loose bounds | **Recommended for loose-bounds refinement.** 2-state switching-Kalman-filter presence/absence tracker; per-bin SNR. Falls back gracefully (default: whole-window bounds) rather than returning NaN on dropout at very low SNR -- see `.fallbackMode` |
+| Kalman ridge | `'kalmanRidge'` | FM tonal, loose bounds | **Recommended for loose-bounds refinement.** 2-state switching-Kalman-filter presence/absence tracker; per-bin SNR. Returns NaN on dropout (no detectable call) by default -- set `.fallbackMode` to any other `snrType` name to opt into a fallback instead |
 | Synchrosqueeze | `'synchrosqueeze'` | FM tonal | FSST ridge, sharper TF localisation; per-bin SNR |
 | Quantiles | `'quantiles'` | Tonal (no noise window needed) | Within-window 85th/15th percentile split |
 | NIST histogram | `'nist'` | Any | Frame energy histogram; NIST (1992) STNR |

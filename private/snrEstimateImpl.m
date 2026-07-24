@@ -124,19 +124,21 @@ function [snr, rmsSignal, rmsNoise, noiseVar, fileInfo, resolvedParams] = snrEst
 %                                    .fallbackMode  kalmanRidge: what to do
 %                                                   on dropout (no call
 %                                                   found at trackable
-%                                                   confidence) --
-%                                                   'looseBounds' (default,
-%                                                   whole-window fallback),
-%                                                   'gridViterbi' (chain to
-%                                                   momentumRidge), or 'nan'
-%                                                   (return NaN as-is). See
-%                                                   snrKalmanRidge -- a
+%                                                   confidence). Default ''
+%                                                   (OFF -- return NaN, no
+%                                                   guessing). Set to the
+%                                                   name of any other
+%                                                   snrType (e.g.
+%                                                   'spectrogram',
+%                                                   'momentumRidge') to opt
+%                                                   into a fallback,
+%                                                   dispatched with that
+%                                                   method's own defaults.
+%                                                   See snrKalmanRidge -- a
 %                                                   dropout is a real,
 %                                                   calibrated "no call
 %                                                   here" signal, not a
-%                                                   failure, but automation
-%                                                   still needs SOME value
-%                                                   to keep running.
+%                                                   failure.
 %              .useLurton          If true, use Lurton (2010, eq. 6.26):
 %                                    SNR = 10*log10((S-N)^2 / noiseVar)
 %                                  If false (default), use simple power ratio:
@@ -609,54 +611,9 @@ end
 % Estimate signal and noise power
 %--------------------------------------------------------------------------
 
-switch params.snrType
-    case 'spectrogram'
-        [rmsSignal, rmsNoise, noiseVar, methodData] = snrSpectrogram( ...
-            annot.audio, noise.audio, nfft, nOverlap, sampleRate, freq, ...
-            params.calibration);
-
-    case 'spectrogramSlices'
-        [rmsSignal, rmsNoise, noiseVar, methodData] = snrSpectrogramSlices( ...
-            annot.audio, noise.audio, nfft, nOverlap, sampleRate, freq, ...
-            params.calibration);
-
-    case 'quantiles'
-        % quantiles operates on the signal window only — no noise window
-        [rmsSignal, rmsNoise, noiseVar, methodData] = snrQuantiles( ...
-            annot.audio, nfft, nOverlap, sampleRate, freq, params.calibration);
-
-    case 'nist'
-        [rmsSignal, rmsNoise, noiseVar, methodData] = snrHistogram( ...
-            annot.audio, noise.audio, nfft, nOverlap, sampleRate, freq, params.calibration);
-
-    case 'timeDomain'
-        [rmsSignal, rmsNoise, noiseVar, methodData] = ...
-            snrTimeDomain(annot.audio, noise.audio, freq, sampleRate, params.calibration);
-
-    case 'ridge'
-        [rmsSignal, rmsNoise, noiseVar, methodData] = snrRidge( ...
-            annot.audio, noise.audio, nfft, nOverlap, sampleRate, freq, ...
-            params.calibration, params.ridgeParams);
-
-    case 'momentumRidge'
-        [rmsSignal, rmsNoise, noiseVar, methodData] = snrMomentumRidge( ...
-            annot.audio, noise.audio, nfft, nOverlap, sampleRate, freq, ...
-            params.calibration, params.ridgeParams);
-
-    case 'kalmanRidge'
-        [rmsSignal, rmsNoise, noiseVar, methodData] = snrKalmanRidge( ...
-            annot.audio, noise.audio, nfft, nOverlap, sampleRate, freq, ...
-            params.calibration, params.ridgeParams);
-
-    case 'synchrosqueeze'
-        [rmsSignal, rmsNoise, noiseVar, methodData] = snrSynchrosqueeze( ...
-            annot.audio, noise.audio, nfft, nOverlap, sampleRate, freq, ...
-            params.calibration, params.ridgeParams);
-
-    otherwise
-        error('snrEstimate:unknownSnrType', ...
-            'Unknown snrType ''%s''.', params.snrType);
-end
+[rmsSignal, rmsNoise, noiseVar, methodData] = dispatchSnrMethod( ...
+    annot.audio, noise.audio, nfft, nOverlap, sampleRate, freq, ...
+    params.calibration, params.snrType, params.ridgeParams);
 
 %--------------------------------------------------------------------------
 % Compute SNR

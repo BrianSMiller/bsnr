@@ -25,13 +25,17 @@
   reaching `kalmanRidge`'s precision even at high SNR.
   `momentumRidge` is kept for comparison/fallback, not removed.
 - Dropout handling: a real, calibrated "no call here" at very low SNR is
-  correct behaviour, not a bug -- but automation still needs a value to
-  keep running. `snrKalmanRidge.m` never returns NaN bounds itself; on
-  dropout it falls back per `params.ridgeParams.fallbackMode`:
-  `'looseBounds'` (default -- whole-window bounds, reusing already-computed
-  peak power), `'gridViterbi'` (chain to `momentumRidge`), or `'nan'`
-  (pipeline handles NaN itself). `methodData.dropoutTriggered` flags this
-  for downstream counting/audit.
+  correct behaviour, not a bug. `snrKalmanRidge.m` returns NaN on dropout
+  by DEFAULT (no guessing unless asked) -- set
+  `params.ridgeParams.fallbackMode` to the name of any other `snrType`
+  (e.g. `'spectrogram'`, `'momentumRidge'`) to opt into a fallback,
+  dispatched through the same method table `snrEstimateImpl` itself uses
+  (`dispatchSnrMethod.m`, extracted so this isn't a second, bespoke
+  reimplementation) with that method's own default parameters.
+  `methodData.dropoutTriggered` flags this for downstream counting/audit
+  either way. (Revised from an earlier version of this change that
+  defaulted to an always-on whole-window fallback -- decided that
+  guessing should be opt-in, not automatic.)
 - New diagnostic/validation scripts: `sweep_snrBreakdown.m` (fine SNR
   sweep, repeated draws, both trackers, reporting dropout rate + bound
   accuracy rather than just presence fraction -- matches the actual

@@ -463,8 +463,9 @@ else
         rmsS_k, rmsN_k, krMeanHz);
 
     % (2) Noise-only: expect dropout (a real, calibrated "no call here"
-    % per sweep_snrBreakdown.m), but the default fallbackMode='looseBounds'
-    % must NOT surface NaN to the caller -- automation has to keep running.
+    % per sweep_snrBreakdown.m). Default fallbackMode is OFF ('') --
+    % rmsSignal must surface as NaN, not a guess, unless explicitly
+    % opted into a fallback.
     lastwarn('');
     [rmsS_kn, rmsN_kn, ~, krDataNoise] = snrKalmanRidge( ...
         noiseOnly, noiseAudio, nfft, nOverlap, sampleRate, freq, []);
@@ -473,38 +474,32 @@ else
         'snrKalmanRidge: pure noise should trigger dropout with default params');
     assert(strcmp(warnId, 'snrKalmanRidge:dropout'), ...
         'snrKalmanRidge: dropout should raise the snrKalmanRidge:dropout warning');
-    assert(isfinite(rmsS_kn) && isfinite(rmsN_kn), ...
-        'snrKalmanRidge: dropout with fallbackMode=looseBounds must still return finite values, not NaN');
-    assert(strcmp(krDataNoise.fallbackMode, 'looseBounds'), ...
-        'snrKalmanRidge: default fallbackMode should be looseBounds');
-    fprintf('  [PASS] noise-only dropout: rmsSignal=%.4g (looseBounds fallback, not NaN)\n', rmsS_kn);
+    assert(isnan(rmsS_kn) && isfinite(rmsN_kn), ...
+        'snrKalmanRidge: dropout with fallbackMode off (default) must surface NaN rmsSignal, not a guess');
+    assert(isempty(krDataNoise.fallbackMode), ...
+        'snrKalmanRidge: default fallbackMode should be off ('''')');
+    fprintf('  [PASS] noise-only dropout: rmsSignal=NaN (fallback off, default)\n');
 
-    % (3) fallbackMode='nan' on the same noise-only case: caller explicitly
-    % wants NaN surfaced rather than a fallback -- must honour that.
-    [rmsS_knan, ~, ~, krDataNan] = snrKalmanRidge( ...
-        noiseOnly, noiseAudio, nfft, nOverlap, sampleRate, freq, [], struct('fallbackMode', 'nan'));
-    assert(krDataNan.dropoutTriggered && isnan(rmsS_knan), ...
-        'snrKalmanRidge: fallbackMode=nan should surface NaN rmsSignal on dropout');
-    fprintf('  [PASS] fallbackMode=nan honoured on dropout\n');
-
-    % (4) fallbackMode='gridViterbi', forced dropout on a fixture the grid
-    % tracker DOES reliably detect (the high-SNR tone) -- isolates the
-    % fallback-chaining logic itself from any ambiguity about whether the
-    % Kalman tracker would have dropped out on this fixture naturally.
-    % meanAbsentDuration_frames=1e6 makes ABSENT->PRESENT astronomically
-    % costly, guaranteeing dropout regardless of signal strength.
-    forceDropoutParams = struct('meanAbsentDuration_frames', 1e6, 'fallbackMode', 'gridViterbi');
+    % (3) fallbackMode='momentumRidge': generic dispatch to ANOTHER
+    % snrType on dropout, via dispatchSnrMethod.m -- NOT a bespoke
+    % reimplementation. Forced deterministically via
+    % meanPresentDuration_frames=1 (a recurring PER-FRAME cost, so it
+    % reliably wins regardless of signal strength) rather than
+    % meanAbsentDuration_frames (a ONE-TIME entry cost that strong,
+    % sustained evidence can and should be able to overcome -- using that
+    % to force dropout was the bug in an earlier version of this test).
+    forceDropoutParams = struct('meanPresentDuration_frames', 1, 'fallbackMode', 'momentumRidge');
     [rmsS_kgv, ~, ~, krDataGv] = snrKalmanRidge( ...
         sigAudio, noiseAudio, nfft, nOverlap, sampleRate, freq, [], forceDropoutParams);
     assert(krDataGv.dropoutTriggered, ...
-        'snrKalmanRidge: meanAbsentDuration_frames=1e6 should force dropout on this test fixture');
+        'snrKalmanRidge: meanPresentDuration_frames=1 should force dropout on this test fixture');
     assert(isfinite(rmsS_kgv) && rmsS_kgv > 0, ...
-        'snrKalmanRidge: gridViterbi fallback should recover a positive finite rmsSignal on a fixture momentumRidge reliably detects');
+        'snrKalmanRidge: momentumRidge fallback should recover a positive finite rmsSignal on a fixture it reliably detects');
     assert(isstruct(krDataGv.fallbackMethodData) && strcmp(krDataGv.fallbackMethodData.method, 'momentumRidge'), ...
-        'snrKalmanRidge: gridViterbi fallback should populate fallbackMethodData from snrMomentumRidge');
-    fprintf('  [PASS] fallbackMode=gridViterbi: forced dropout recovered rmsSignal=%.4g via momentumRidge\n', rmsS_kgv);
+        'snrKalmanRidge: fallbackMode=momentumRidge should populate fallbackMethodData from snrMomentumRidge');
+    fprintf('  [PASS] fallbackMode=momentumRidge: forced dropout recovered rmsSignal=%.4g\n', rmsS_kgv);
 
-    % (5) Narrow band that produces fewer than 3 bins returns NaN gracefully
+    % (4) Narrow band that produces fewer than 3 bins returns NaN gracefully
     tinyFreq = [198 202];   % redefined locally -- don't rely on momentumRidge's
                             % block above having run first
     [rmsS_knb] = snrKalmanRidge( ...

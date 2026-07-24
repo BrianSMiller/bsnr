@@ -151,19 +151,28 @@ if exist('viterbiKalmanPresenceTrack', 'file') ~= 2 || ...
         'add them to enable this test.\n']);
 else
     p = pBase; p.snrType = 'kalmanRidge';
-    snrHigh  = snrEstimate(annotHigh,  p).snr(1);
-    % annotNoise has no real call -- default fallbackMode='looseBounds'
-    % means this should still return a finite (whole-window) value, not
-    % NaN, even though the tracker itself correctly found nothing to track.
-    snrNoise = snrEstimate(annotNoise, p).snr(1);
-    assert(isfinite(snrHigh) && isfinite(snrNoise), ...
-        'kalmanRidge: must be finite even on a no-call clip (looseBounds fallback)');
-    assert(snrHigh > snrNoise + 10, ...
-        sprintf('kalmanRidge: high (%.1f) should exceed noise (%.1f) by >10 dB', snrHigh, snrNoise));
-    assert(snrHigh > inBandSNRdB_psd, ...
-        sprintf('kalmanRidge: %.1f dB should exceed in-band SNR %.1f dB (per-bin geometry)', ...
+    snrHigh  = snrEstimate(annotHigh, p).snr(1);
+    assert(isfinite(snrHigh) && snrHigh > inBandSNRdB_psd, ...
+        sprintf('kalmanRidge: %.1f dB should be finite and exceed in-band SNR %.1f dB (per-bin geometry)', ...
         snrHigh, inBandSNRdB_psd));
-    fprintf('  [PASS] high=%.1f dB, noise=%.1f dB (looseBounds fallback on no-call clip)\n', snrHigh, snrNoise);
+
+    % annotNoise has no real call -- default fallbackMode is off, so this
+    % should return NaN (a real, calibrated "no call here", not a guess).
+    snrNoiseDefault = snrEstimate(annotNoise, p).snr(1);
+    assert(isnan(snrNoiseDefault), ...
+        'kalmanRidge: no-call clip should return NaN by default (fallbackMode off)');
+
+    % Full-stack check that ridgeParams.fallbackMode actually reaches
+    % snrKalmanRidge through snrEstimate's own options parsing (the
+    % private-level unit tests only exercise snrKalmanRidge directly).
+    pFallback = p;
+    pFallback.ridgeParams = struct('fallbackMode', 'spectrogram');
+    snrNoiseFallback = snrEstimate(annotNoise, pFallback).snr(1);
+    assert(isfinite(snrNoiseFallback), ...
+        'kalmanRidge: ridgeParams.fallbackMode=spectrogram should recover a finite value through snrEstimate');
+
+    fprintf('  [PASS] high=%.1f dB; no-call default=NaN; no-call fallbackMode=spectrogram=%.1f dB\n', ...
+        snrHigh, snrNoiseFallback);
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

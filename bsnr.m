@@ -34,9 +34,9 @@
 %                          kept for comparison/fallback.
 %   'kalmanRidge'        - RECOMMENDED for loose-bounds refinement: 2-state
 %                          switching-Kalman-filter presence/absence tracker
-%                          (per-bin SNR). Falls back gracefully (default:
-%                          whole-window bounds) rather than returning NaN
-%                          on dropout at very low SNR.
+%                          (per-bin SNR). Returns NaN on dropout by default;
+%                          set ridgeParams.fallbackMode to any other snrType
+%                          name to opt into a fallback instead.
 %   'synchrosqueeze'     - Synchrosqueezed STFT ridge, sharper FM tracking
 %   'quantiles'          - Within-window percentile estimator (no noise window needed)
 %   'nist'               - Frame energy histogram; NIST (1992) STNR
