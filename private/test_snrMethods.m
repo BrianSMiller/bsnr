@@ -462,6 +462,38 @@ else
     fprintf('  [PASS] high-SNR: rmsSignal=%.4g > rmsNoise=%.4g, mean ridge freq=%.1f Hz, dropout=false\n', ...
         rmsS_k, rmsN_k, krMeanHz);
 
+    % (1b) Low duty-cycle: tone occupies only ~10% of the window, with
+    % substantial genuine noise padding on both sides WITHIN sigAudio
+    % itself -- representative of a generously loose/oversized detection
+    % box, and the opposite extreme from test (1)'s 100%-duty-cycle case.
+    % Real datasets will have a mix of tight and loose boxes across
+    % different calls/detectors, so both extremes need coverage -- this
+    % also guards against the noiseS fix (2026-07-24) overcorrecting: the
+    % fix targets contamination from a call filling the WHOLE window, and
+    % must not have broken ordinary low-duty-cycle detection along the way.
+    rng(61);
+    loneDur_s = 1.0;
+    padDur_s  = (durSec - loneDur_s) / 2;
+    tLone     = (0:1/sampleRate:loneDur_s)';
+    toneLone  = signalRMS * sin(2*pi*toneHz*tLone);
+    padSamplesLone = round(padDur_s * sampleRate);
+    sigAudioLowDuty = [noiseRMS*randn(padSamplesLone,1); ...
+        toneLone + noiseRMS*randn(size(toneLone)); noiseRMS*randn(padSamplesLone,1)];
+    noiseAudioLowDuty = noiseRMS * randn(size(sigAudioLowDuty));
+
+    [rmsS_kld, rmsN_kld, ~, krDataLowDuty] = snrKalmanRidge( ...
+        sigAudioLowDuty, noiseAudioLowDuty, nfft, nOverlap, sampleRate, freq, []);
+    assert(~krDataLowDuty.dropoutTriggered, ...
+        'snrKalmanRidge: low-duty-cycle tone (~10% of window) should still be detected');
+    assert(isfinite(rmsS_kld) && rmsS_kld > rmsN_kld, ...
+        'snrKalmanRidge: low-duty-cycle case should have rmsSignal > rmsNoise');
+    lowDutyMeanHz = mean(krDataLowDuty.ridgeFreq, 'omitnan');
+    assert(abs(lowDutyMeanHz - toneHz) < 50, ...
+        sprintf('snrKalmanRidge: low-duty-cycle mean ridge freq %.1f Hz should be within 50 Hz of tone %.1f Hz', ...
+        lowDutyMeanHz, toneHz));
+    fprintf('  [PASS] low-duty-cycle (~10%% of window): rmsSignal=%.4g > rmsNoise=%.4g, mean ridge freq=%.1f Hz\n', ...
+        rmsS_kld, rmsN_kld, lowDutyMeanHz);
+
     % (2) Noise-only: expect dropout (a real, calibrated "no call here"
     % per sweep_snrBreakdown.m). Default fallbackMode is OFF ('') --
     % rmsSignal must surface as NaN, not a guess, unless explicitly

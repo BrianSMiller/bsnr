@@ -3,6 +3,19 @@ function [freqTrack, presentMask, logLik, diagInfo] = viterbiKalmanPresenceTrack
 % genuine 2-STATE SWITCHING KALMAN FILTER, not a discretized Viterbi grid
 % over every (previous bin, current bin) pair.
 %
+% NOISE-COLOUR WHITENING (2026-07-24): first real-data test (Casey2019
+% D-calls) surfaced a bias entirely absent from the synthetic (white-
+% noise) validation -- real ocean ambient noise is pink/brown, so peak-
+% picking and the noise-floor reference were both systematically biased
+% toward the low-frequency end of the search band regardless of where the
+% actual call was (confirmed: median power per bin fell ~10-12 dB across
+% a single loose [30 115] Hz window in the pathological case that
+% surfaced this). Fixed by whitening each bin against its OWN reference
+% level computed ACROSS TIME before anything else happens (see 'Per-bin
+% (across-time) noise-colour correction' below) -- NOT yet re-validated
+% against the synthetic fixtures or further real detections; this is a
+% same-day fix for a same-day finding, treat with matching caution.
+%
 % WHY THIS EXISTS (2026-07-23): sweep_leakageParams.m showed that
 % globalReferencePercentile, onsetCost_dB/offsetCost_dB, and overlapPrc
 % ALL fail to separate noise-only from high-SNR fracFramesPresent --
@@ -106,6 +119,17 @@ function [freqTrack, presentMask, logLik, diagInfo] = viterbiKalmanPresenceTrack
 %       through processNoiseVel_bins2's implicit prior) -- flagged as a
 %       follow-up, not implemented here, so this sketch doesn't overreach
 %       past what's actually been validated.
+%   'noiseS', 'noiseF' - default [] (not given). A genuinely SEPARATE
+%       power spectrogram (and its frequency axis) to use for the
+%       whitening reference (binRef) instead of the signal window itself
+%       -- e.g. snrKalmanRidge's own noiseAudio-derived spectrogram, a
+%       real before/after recording. STRONGLY RECOMMENDED whenever a
+%       genuine noise-only recording is available: without it, a call
+%       filling a large fraction of the window contaminates its own
+%       whitening reference (see 'SECOND BUG' below) -- fine for callers
+%       whose window already has ample low-duty-cycle noise padding
+%       built in, not safe in general. noiseF must share the same
+%       frequency axis as F (e.g. same nfft/sampleRate).
 %
 % OUTPUT
 %   freqTrack    1 x nFrames, tracked frequency (Hz) where PRESENT, NaN
@@ -115,7 +139,10 @@ function [freqTrack, presentMask, logLik, diagInfo] = viterbiKalmanPresenceTrack
 %   logLik       scalar, total accumulated log-likelihood of the winning
 %                mode sequence (comparable in spirit to pathScore, but
 %                now an actual log-probability, not an arbitrary DP score)
-%   diagInfo     struct: peakFreqHz, peakPower, noiseFloorRef,
+%   diagInfo     struct: peakFreqHz, peakPower (RAW/physical units),
+%                peakPowerWhitened (dimensionless, colour-corrected --
+%                what's actually compared internally), binRef (per-bin
+%                noise-colour reference, nBins x 1), noiseFloorRef,
 %                velocityBinsPerFrame (NaN where ABSENT), for inspection/
 %                plotting (pass peakFreqHz/peakPower to a scatter over
 %                plotRidgeTrack's 'raw' displayMode -- this tracker
@@ -139,6 +166,8 @@ addParameter(p, 'measNoiseFreq_bins2', 1, @(x) isnumeric(x) && isscalar(x) && x 
 addParameter(p, 'meanPresentDuration_frames', 20, @(x) isnumeric(x) && isscalar(x) && x > 1);
 addParameter(p, 'meanAbsentDuration_frames', 5, @(x) isnumeric(x) && isscalar(x) && x > 1);
 addParameter(p, 'velocityBound_binsPerFrame', Inf, @(x) isnumeric(x) && isscalar(x) && x > 0);
+addParameter(p, 'noiseS', [], @(x) isnumeric(x));
+addParameter(p, 'noiseF', [], @(x) isnumeric(x));
 parse(p, varargin{:});
 opt = p.Results;
 
@@ -154,12 +183,73 @@ end
 
 Sband = S(bandMask, :);
 
-%% Noise-floor reference (same role as viterbiRidgeTrackWithPresence)
-globalRef = prctile(Sband(:), opt.globalReferencePercentile);
+%% Per-bin (across-time) noise-colour correction ("whitening")
+% Real ocean noise is typically pink/brown -- power falls with frequency,
+% independent of any call. Confirmed empirically (Casey2019 D-call pilot,
+% 2026-07-24): median power per bin fell ~10-12 dB across a single loose
+% [30 115] Hz window, comparable in scale to the SNR differences between
+% tracker methods -- enough to systematically bias peak-picking toward
+% low frequencies regardless of where the real call actually is.
+%
+% Corrected by dividing EACH BIN by its own reference level computed
+% ACROSS TIME (median/percentile over frames, for that bin only) -- this
+% is standard spectral whitening. NOTE the direction matters: this is
+% per-bin-across-time, structurally different from the ORIGINAL
+% multiple-comparisons bug (which normalised per-FRAME-across-BINS and
+% caused emission to spike above threshold by chance in every frame --
+% see the emission redesign notes in viterbiRidgeTrackWithPresence.m).
+% Whitening across time for a fixed bin doesn't reintroduce that problem:
+% each bin's own long-run noise level is a legitimate, stable reference,
+% not a quantity that fluctuates once per comparison.
+%
+% SECOND BUG, found same day (2026-07-24) via a plain deterministic unit
+% test (a 100%-duty-cycle stationary tone) as well as real high-duty-
+% cycle D-calls (rows 3/4, ~78-96% of the loose window): if binRef is
+% computed from Sband itself, and the real call occupies a large enough
+% fraction of THIS SAME window, the "noise" reference for that bin is
+% computed substantially FROM the call, not from actual noise --
+% whitening then suppresses the call's own advantage exactly where it's
+% strongest, up to full dropout on a 100%-duty-cycle case. Fixed by
+% preferring a genuinely SEPARATE noise spectrogram (noiseS/noiseF, e.g.
+% snrKalmanRidge's own noiseAudio-derived spectrogram, a real before/
+% after recording) for binRef when provided, so the reference can't be
+% contaminated by the call no matter how much of the window it fills.
+% Falls back to the old Sband-based reference (with a warning) if no
+% separate noise spectrogram is given -- fine for callers whose own
+% window already has ample low-duty-cycle noise padding built in (e.g.
+% the synthetic sweep scripts), but NOT safe in general.
+if ~isempty(opt.noiseS)
+    noiseBandMask = opt.noiseF >= searchBand_Hz(1) & opt.noiseF <= searchBand_Hz(2);
+    noiseSband = opt.noiseS(noiseBandMask, :);
+    if size(noiseSband, 1) ~= nBins
+        error('viterbiKalmanPresenceTrack:noiseBandMismatch', ...
+            ['noiseS/noiseF produced %d band bins but S/F produced %d -- ' ...
+            'they must share the same frequency axis (e.g. same nfft/sampleRate).'], ...
+            size(noiseSband, 1), nBins);
+    end
+    binRef = prctile(noiseSband, opt.globalReferencePercentile, 2);   % nBins x 1, from REAL noise only
+else
+    warning('viterbiKalmanPresenceTrack:noSeparateNoiseReference', ...
+        ['No noiseS/noiseF given -- whitening reference computed from the ' ...
+        'signal window itself, which a high-duty-cycle call can contaminate. ' ...
+        'Pass a genuinely separate noise spectrogram when available (see snrKalmanRidge).']);
+    binRef = prctile(Sband, opt.globalReferencePercentile, 2);   % nBins x 1 -- old, contamination-prone fallback
+end
+SbandWhite = Sband ./ binRef;   % nBins x nFrames, dimensionless, colour-corrected
 
-%% Peak-pick each frame: this is our "step" sequence
-[peakPower, peakBinIdx] = max(Sband, [], 1);   % 1 x nFrames each
+%% Noise-floor reference (same role as viterbiRidgeTrackWithPresence),
+% now computed on the WHITENED cube so it isn't itself colour-biased
+globalRef = prctile(SbandWhite(:), opt.globalReferencePercentile);
+
+%% Peak-pick each frame in WHITENED space: this is our "step" sequence
+[peakPowerWhite, peakBinIdx] = max(SbandWhite, [], 1);   % 1 x nFrames each
 peakFreqHz = Fband(peakBinIdx);
+peakPower  = peakPowerWhite;   % kept as 'peakPower' for the rest of this
+                                % function's logic -- whitened, not raw.
+                                % Raw power at the selected bin (physical
+                                % units, for diagInfo/plotting) is
+                                % recovered separately below.
+peakPowerRaw = Sband(sub2ind(size(Sband), peakBinIdx, 1:nFrames));
 
 %% Extreme-value correction for peak-of-nBins selection bias (see docstring)
 % Under a pure noise null (power ~ roughly Exponential(globalRef) per
@@ -275,7 +365,9 @@ freqTrack(presentMask) = peakFreqHz(presentMask);   % report the (KF-consistent)
 velocityBinsPerFrame(presentMask) = kfMean(2, presentMask);
 
 diagInfo.peakFreqHz = peakFreqHz;
-diagInfo.peakPower = peakPower;
+diagInfo.peakPower = peakPowerRaw;        % RAW power (physical units) at the selected bin
+diagInfo.peakPowerWhitened = peakPower;   % whitened (dimensionless) value actually used internally
+diagInfo.binRef = binRef;                 % per-bin noise-colour reference (nBins x 1), for inspection
 diagInfo.noiseFloorRef = globalRef;
 diagInfo.velocityBinsPerFrame = velocityBinsPerFrame;
 

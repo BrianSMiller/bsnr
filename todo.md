@@ -108,6 +108,70 @@ published-data examples (downsampled FLAC).
 Add to `docs/index.html` and `examples/publishDocs.m` once Miller et al.
 (in press, *Methods in Ecology and Evolution*) is published.
 
+### Illustrated parameter guide for kalmanRidge / viterbiKalmanPresenceTrack
+A runnable example script (added to `examples/publishDocs.m`'s list, matching
+the existing `publish()`-generated `docs/*.html` convention), showing one
+`%%` section per parameter with low/default/high settings side by side on a
+consistent synthetic fixture:
+- `globalReferencePercentile` — noise-floor strictness
+- `processNoiseVel_bins2` — sweep-rate persistence ("momentum")
+- `meanPresentDuration_frames` / `meanAbsentDuration_frames` — as a pair
+  (they trade off together)
+- `measNoiseFreq_bins2` — worth including specifically because of a
+  2026-07-24 finding that it has NO effect on emission-driven dropout (it
+  only appears in the PRESENT-continuing branch, never ABSENT) — useful to
+  show visually so this isn't rediscovered by confusion later
+- A closing section on the known fade-tracking limitation: as a real call's
+  amplitude decays, the tracker's recovered bounds end while the call is
+  still audibly present but below trackable confidence — observed on real
+  Casey2019 D-calls (2026-07-24), and neither `measNoiseFreq_bins2` nor
+  `meanPresentDuration_frames` alone fixed it. Likely closer to a
+  fundamental limit (emission genuinely approaching the noise floor) than
+  a mistunable behaviour -- worth documenting as a known characteristic
+  rather than continuing to chase via parameter search.
+
+### Interactive visual parameter tuning tool ("1-up-1-down" staircase)
+Idea from real-data kalmanRidge tuning (2026-07-24): scalar summary
+statistics (detect rate, median SNR) were too coarse to distinguish
+parameter settings that visibly did matter once inspected as spectrograms
+directly — a joint numeric sweep across globalReferencePercentile and
+meanAbsentDuration_frames showed essentially no movement in aggregate
+detect rate, while a visual crawl across the same ranges was what actually
+found a working combination. A dedicated tool built around visual
+comparison rather than aggregate stats:
+- Start from a baseline parameter setting, rendered as a spectrogram grid
+  (same convention as `snr_dcalls_casey2019_kalmanBatch.m`'s bounds grid) —
+  probably defaulting to the FAINT/marginal calls specifically, since easy
+  calls won't discriminate between settings.
+- Show 4 perturbed candidates (2 parameters × ±1 step, a small diamond
+  around baseline) alongside the baseline render.
+- Person picks "better than baseline" (which becomes the new centre) or
+  "baseline wins" (shrink the step size) — same convergence logic as a
+  1-up-1-down psychophysical staircase, repeated until diminishing returns.
+- Keep the interaction mechanism lightweight (e.g. a numbered command-line
+  prompt referencing figure numbers) rather than building a full GUI —
+  matches this repo's existing preference for simple, composable tools
+  over heavier infrastructure.
+
+### Perceptual validation of bsnr's SNR estimates (CDE pipeline QC step)
+Idea from CDE pipeline discussion (2026-07-24): part of step 2 QC
+(`callDensitySupport`/`qcPageDetections.m`) should test whether bsnr's SNR
+estimates actually track human perception of SNR, not just internal
+consistency. Different shape from the staircase tool above — a PAIRWISE
+comparison / 2AFC design, not parameter tuning:
+- Show two detections' spectrograms side by side (no SNR values displayed).
+- Person picks which one has the perceptually louder/clearer call.
+- Repeat over a sample of pairs (random, or deliberately spanning bsnr's
+  full SNR range to test discrimination near the margins specifically).
+- Compare the resulting human rank order against bsnr's own SNR-based rank
+  order for the same pairs (e.g. Kendall's tau, or simple fraction of
+  concordant pairs) — a concordance/discordance summary, not a correlation
+  on raw values, since the point is whether the ORDERING matches, not
+  whether the dB numbers themselves mean anything perceptually.
+- Same "hearing test" spirit as the staircase idea above (2AFC is the
+  standard psychophysics primitive both are built from), but validating
+  the metric itself here, rather than tuning a parameter against it.
+
 ---
 
 ## Longer term
