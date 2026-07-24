@@ -188,11 +188,31 @@ function [snr, rmsSignal, rmsNoise, noiseVar, fileInfo, resolvedParams] = snrEst
 %               When params.calibration is provided, also includes:
 %                 signalBandLevel_dBuPa  Calibrated signal level (dB re 1 uPa)
 %                 noiseBandLevel_dBuPa   Calibrated noise level  (dB re 1 uPa)
+%               Always also includes (2026-07-24):
+%                 t0, tEnd, duration, freq  Recovered bounds for methods
+%                                with a bounds-refinement concept
+%                                (momentumRidge, kalmanRidge); pass
+%                                through the ORIGINAL annotation's own
+%                                bounds unchanged for every other method,
+%                                or when refinement found no call at
+%                                trackable confidence (dropout, no
+%                                fallback). t0/tEnd here are ALWAYS
+%                                absolute datenums (already converted from
+%                                the method's own relative-seconds
+%                                convention -- see processAnnotation).
+%                 boundsRefined  true if t0/tEnd/freq above are genuinely
+%                                refined, false if passed through
+%                                unchanged. Same convention as
+%                                trimAnnotation's trimApplied column.
 %               Tethys field mapping:
 %                 snr_dB  ← resultTable.snr
 %                 ReceivedLevel_dB ← resultTable.signalBandLevel_dBuPa
 %                 Start/End ← annot.t0/tEnd (pass as datetime or datenum)
 %                 MinFreq_Hz/MaxFreq_Hz ← annot.freq(:,1)/annot.freq(:,2)
+%                 NOTE: the Tethys mapping above still reads from the
+%                 ORIGINAL annot, not resultTable.t0/tEnd/freq -- using
+%                 the refined bounds instead is a reasonable follow-up,
+%                 not yet wired in.
 %   rmsSignal, rmsNoise, noiseVar, fileInfo are empty ([]) for vector input.
 %
 % Brian Miller, Australian Antarctic Division, 2017.
@@ -280,6 +300,11 @@ end % snrEstimate
 
 function [snr, rmsSignal, rmsNoise, noiseVar, fileInfo] = ...
     processBatch(annot, params)
+% NOTE: outT0Vec/outTEndVec/outFLowVec/outFHighVec/boundsRefinedVec
+% (collected in the loop below) become COLUMNS on the same resultTable
+% below, not new positional outputs of this function -- matches
+% trimAnnotation's convention of returning refined bounds as fields/
+% columns on the same object shape, not a second parallel output.
 
 nDet      = numel(annot);
 % Use parfor if batch >= parallelThreshold (starts pool if needed)
@@ -357,6 +382,11 @@ snrVec      = nan(nDet, 1);
 sigVec      = nan(nDet, 1);
 noiseVec    = nan(nDet, 1);
 noiseVarVec = nan(nDet, 1);
+outT0Vec    = nan(nDet, 1);
+outTEndVec  = nan(nDet, 1);
+outFLowVec  = nan(nDet, 1);
+outFHighVec = nan(nDet, 1);
+boundsRefinedVec = false(nDet, 1);
 
 % Verbosity tiers — scale output to expected duration:
 %   small  (nDet < 10)                       : silent
@@ -401,7 +431,8 @@ if useParfor
     progTrig(unique(round(linspace(1, nDet, 50)))) = true;
 
     parfor i = 1:nDet
-        [snrVec(i), sigVec(i), noiseVec(i), noiseVarVec(i)] = ...
+        [snrVec(i), sigVec(i), noiseVec(i), noiseVarVec(i), ~, ...
+            outT0Vec(i), outTEndVec(i), outFLowVec(i), outFHighVec(i), boundsRefinedVec(i)] = ...
             processAnnotation(annot(i), params);                           %#ok<PFBNS>
         if progTrig(i)
             send(D, i);
@@ -414,7 +445,8 @@ else
     str = '';
     tStart = tic;
     for i = 1:nDet
-        [snrVec(i), sigVec(i), noiseVec(i), noiseVarVec(i)] = ...
+        [snrVec(i), sigVec(i), noiseVec(i), noiseVarVec(i), ~, ...
+            outT0Vec(i), outTEndVec(i), outFLowVec(i), outFHighVec(i), boundsRefinedVec(i)] = ...
             processAnnotation(annot(i), params);
         if showCounter && (rem(i, max(1, floor(nDet/20))) == 0 || i == nDet)
             fprintf(repmat('\b', 1, length(str)));
@@ -459,6 +491,19 @@ if ~isempty(params.calibration)
     resultTable.noiseBandLevel_dBuPa  = noiseBandLevel_dBuPa;
 end
 
+% Recovered/pass-through bounds, matching trimAnnotation's own output
+% convention (t0, tEnd, duration, freq updated; a boolean flag column --
+% trimApplied there, boundsRefined here). Present for every row/method:
+% pass-through (boundsRefined=false) for methods without a bounds-
+% refinement concept, or genuinely refined (boundsRefined=true) for
+% momentumRidge/kalmanRidge. See processAnnotation's own comments for the
+% relative-seconds-to-datenum conversion this already accounts for.
+resultTable.t0            = outT0Vec;
+resultTable.tEnd          = outTEndVec;
+resultTable.duration      = (outTEndVec - outT0Vec) * 86400;
+resultTable.freq          = [outFLowVec, outFHighVec];
+resultTable.boundsRefined = boundsRefinedVec;
+
 [rmsSignal, rmsNoise, noiseVar, fileInfo] = deal([], [], [], []);
 snr = resultTable;
 
@@ -468,7 +513,8 @@ end
 %% Single-annotation processor (called by processBatch for each annotation)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-function [snr, rmsSignal, rmsNoise, noiseVar, fileInfo] = processAnnotation(annot, params)
+function [snr, rmsSignal, rmsNoise, noiseVar, fileInfo, ...
+    outT0, outTEnd, outFLow, outFHigh, boundsRefined] = processAnnotation(annot, params)
 
 % Unwrap cell-array fields that arise when table2struct converts a
 % single table row — e.g. soundFolder becomes {1x1 cell} not char.
@@ -535,6 +581,7 @@ catch
 end
 if isempty(soundFolder)
     [snr, rmsSignal, rmsNoise, noiseVar, fileInfo] = deal(nan, nan, nan, nan, []);
+    [outT0, outTEnd, outFLow, outFHigh, boundsRefined] = deal(annot.t0, annot.tEnd, freq(1), freq(2), false);
     return
 end
 
@@ -550,6 +597,7 @@ end
 fileInfo = annot.fileInfo;
 if isempty(annot.fileInfo) || isempty(annot.audio)
     [snr, rmsSignal, rmsNoise, noiseVar, fileInfo] = deal(nan, nan, nan, nan, []);
+    [outT0, outTEnd, outFLow, outFHigh, boundsRefined] = deal(annot.t0, annot.tEnd, freq(1), freq(2), false);
     return
 end
 
@@ -574,6 +622,7 @@ if needsSpectrogram
     params.nOverlap = nOverlap;
     if annot.duration * sampleRate < nfft
         [snr, rmsSignal, rmsNoise, noiseVar] = deal(nan, nan, nan, nan);
+        [outT0, outTEnd, outFLow, outFHigh, boundsRefined] = deal(annot.t0, annot.tEnd, freq(1), freq(2), false);
         return
     end
 else
@@ -593,6 +642,7 @@ end
 
 if needsSpectrogram && size(noise.audio, 1) < nfft
     [snr, rmsSignal, rmsNoise, noiseVar] = deal(nan, nan, nan, nan);
+    [outT0, outTEnd, outFLow, outFHigh, boundsRefined] = deal(annot.t0, annot.tEnd, freq(1), freq(2), false);
     return
 end
 
@@ -614,6 +664,36 @@ end
 [rmsSignal, rmsNoise, noiseVar, methodData] = dispatchSnrMethod( ...
     annot.audio, noise.audio, nfft, nOverlap, sampleRate, freq, ...
     params.calibration, params.snrType, params.ridgeParams);
+
+%--------------------------------------------------------------------------
+% Recovered bounds (momentumRidge/kalmanRidge only) -- same convention as
+% trimAnnotation's output shape (t0/tEnd/freq updated, a boolean flag
+% column), so downstream tools that already know how to consume
+% trimAnnotation's output can consume this the same way. Methods without
+% a bounds-refinement concept (spectrogram, ridge, etc.), and dropout
+% cases with no fallback (methodData.t0 is NaN), pass the ORIGINAL
+% annotation bounds through unchanged rather than propagating NaN --
+% qcPageDetections-style box-drawing needs a real box either way.
+if isfield(methodData, 't0') && isfinite(methodData.t0) && ...
+   isfield(methodData, 'tEnd') && isfinite(methodData.tEnd) && ...
+   isfield(methodData, 'fLow') && isfinite(methodData.fLow) && ...
+   isfield(methodData, 'fHigh') && isfinite(methodData.fHigh)
+    % methodData.t0/tEnd are SECONDS relative to the start of sigAudio
+    % (i.e. relative to annot.t0), NOT absolute datenums -- see
+    % snrMomentumRidge.m's own docstring. fLow/fHigh are already
+    % absolute Hz, no conversion needed.
+    outT0    = annot.t0 + methodData.t0   / 86400;
+    outTEnd  = annot.t0 + methodData.tEnd / 86400;
+    outFLow  = methodData.fLow;
+    outFHigh = methodData.fHigh;
+    boundsRefined = true;
+else
+    outT0 = annot.t0;
+    outTEnd = annot.tEnd;
+    outFLow = freq(1);
+    outFHigh = freq(2);
+    boundsRefined = false;
+end
 
 %--------------------------------------------------------------------------
 % Compute SNR

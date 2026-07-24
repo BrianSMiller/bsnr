@@ -14,6 +14,18 @@ function [snr, rmsSignal, rmsNoise, noiseVar, fileInfo, resolvedParams] = snrEst
 %                    snr, signalRMSdB, noiseRMSdB, noiseVar
 %                  When calibration is provided, also:
 %                    signalBandLevel_dBuPa, noiseBandLevel_dBuPa
+%                  Always also (2026-07-24):
+%                    t0, tEnd, duration, freq, boundsRefined
+%                  t0/tEnd/duration/freq are the method's RECOVERED bounds
+%                  for methods with a bounds-refinement concept
+%                  (momentumRidge, kalmanRidge) when boundsRefined==true;
+%                  otherwise these pass through the ORIGINAL annotation's
+%                  own bounds unchanged (boundsRefined==false). Same
+%                  output convention as trimAnnotation (t0/tEnd/duration/
+%                  freq updated, a boolean flag column -- trimApplied
+%                  there, boundsRefined here) so downstream tools that
+%                  already consume trimAnnotation's output can consume
+%                  this the same way.
 %   rmsSignal      [] (use snr.signalRMSdB)
 %   rmsNoise       [] (use snr.noiseRMSdB)
 %   noiseVar       [] (use snr.noiseVar)
