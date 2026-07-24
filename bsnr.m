@@ -1,5 +1,5 @@
 % bsnr — Bioacoustic SNR Estimation Toolbox
-% Version 0.3.0-beta
+% Version 0.4.0-beta
 %
 % Estimates signal-to-noise ratio for bioacoustic detections in
 % hydrophone recordings. Accepts time-frequency bounded detections

@@ -1,6 +1,6 @@
 # bsnr — Bioacoustic SNR Estimation
 
-**Version 0.3.1-beta** | **Documentation:** https://briansmiller.github.io/bsnr
+**Version 0.4.0-beta** | **Documentation:** https://briansmiller.github.io/bsnr
 
 MATLAB toolbox for estimating signal-to-noise ratio of bioacoustic detections from hydrophone recordings. Designed for tonal and frequency-modulated calls (whale song, upcalls, clicks) against broadband ocean noise.
 

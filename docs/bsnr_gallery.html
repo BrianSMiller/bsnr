@@ -6,7 +6,7 @@
    <!--
 This HTML was auto-generated from MATLAB code.
 To make changes, update the MATLAB code and republish this document.
-      --><title>bsnr_gallery</title><meta name="generator" content="MATLAB 9.12"><link rel="schema.DC" href="http://purl.org/dc/elements/1.1/"><meta name="DC.date" content="2026-04-29"><meta name="DC.source" content="bsnr_gallery.m"><style type="text/css">
+      --><title>bsnr_gallery</title><meta name="generator" content="MATLAB 9.12"><link rel="schema.DC" href="http://purl.org/dc/elements/1.1/"><meta name="DC.date" content="2026-07-24"><meta name="DC.source" content="bsnr_gallery.m"><style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
 
 html { min-height:100%; margin-bottom:1px; }
@@ -67,9 +67,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 
 
 
-  </style>
-<link rel="stylesheet" href="bsnr.css">
-</head><body><div class="content"><h2>Contents</h2><div><ul><li><a href="#1">bsnr Gallery</a></li><li><a href="#2">Path setup</a></li><li><a href="#3">PART 1 &#8212; Synthetic fixtures: concepts and comparisons</a></li><li><a href="#4">1. Noise window strategies</a></li><li><a href="#5">2. Lurton formula vs simple power ratio</a></li><li><a href="#6">3. Calibrated acoustic levels</a></li><li><a href="#7">4. Click removal</a></li><li><a href="#8">5. Duty cycle and mean-power SNR</a></li><li><a href="#9">6. Distribution-based methods &#8212; quantiles and NIST</a></li><li><a href="#10">6a. Quantiles</a></li><li><a href="#11">6b. NIST histogram</a></li><li><a href="#12">7. Ridge and synchrosqueeze &#8212; FM signal</a></li><li><a href="#13">7b. Ridge smoothing &#8212; when it helps and when it does not</a></li><li><a href="#14">PART 2 &#8212; Real recordings: functional demos</a></li><li><a href="#15">8b. Annotation trimming &#8212; real ABW D-call</a></li><li><a href="#16">9a. Tonal calls &#8212; ABW A, B, Z</a></li><li><a href="#17">9b. FM and pulsed calls &#8212; ABW D, Fin 40Hz, Fin 20Hz</a></li><li><a href="#18">10. Method comparison &#8212; SNR heatmap</a></li><li><a href="#19">11. Tethys round-trip &#8212; read, estimate, write</a></li><li><a href="#21">Step 1: Show a snippet of the input XML</a></li><li><a href="#22">Step 2: Read and display parsed annotation</a></li><li><a href="#23">Step 3: Remap to bundled clip and estimate SNR</a></li><li><a href="#24">Step 4: Write enriched results and show output XML snippet</a></li><li><a href="#26">Local helpers</a></li></ul></div><h2 id="1">bsnr Gallery</h2><p>Illustrated reference for the bsnr SNR estimation toolbox.</p><p><b>Part 1</b> illustrates each method on synthetic signals, with every section self-contained: signal generation, SNR estimation, and display in one block. Synthetic signals allow controlled comparison across methods at known SNR.</p><p><b>Part 2</b> demonstrates each method on real Antarctic baleen whale recordings from the IWC-SORP Annotated Library (Miller et al. 2021), with spectrogram parameters matched to the published figures.</p><p>Audio clips (CC-BY 4.0, included in <tt>examples/audio/</tt>): Miller et al. (2021). doi:10.26179/5e6056035c01b</p><p><b>To publish to HTML:</b></p><pre class="language-matlab">cd <span class="string">C:\analysis\bsnr\examples</span>
+  </style></head><body><div class="content"><h2>Contents</h2><div><ul><li><a href="#1">bsnr Gallery</a></li><li><a href="#2">Path setup</a></li><li><a href="#3">PART 1 &#8212; Synthetic fixtures: concepts and comparisons</a></li><li><a href="#4">1. Noise window strategies</a></li><li><a href="#5">2. Lurton formula vs simple power ratio</a></li><li><a href="#6">3. Calibrated acoustic levels</a></li><li><a href="#7">4. Click removal</a></li><li><a href="#8">5. Duty cycle and mean-power SNR</a></li><li><a href="#9">6. Distribution-based methods &#8212; quantiles and NIST</a></li><li><a href="#10">6a. Quantiles</a></li><li><a href="#11">6b. NIST histogram</a></li><li><a href="#12">7. Ridge and synchrosqueeze &#8212; FM signal</a></li><li><a href="#13">7b. Ridge smoothing &#8212; when it helps and when it does not</a></li><li><a href="#14">7c. Loose-bounds refinement &#8212; momentumRidge and kalmanRidge</a></li><li><a href="#15">PART 2 &#8212; Real recordings: functional demos</a></li><li><a href="#16">8b. Annotation trimming &#8212; real ABW D-call</a></li><li><a href="#17">9a. Tonal calls &#8212; ABW A, B, Z</a></li><li><a href="#18">9b. FM and pulsed calls &#8212; ABW D, Fin 40Hz, Fin 20Hz</a></li><li><a href="#19">10. Method comparison &#8212; SNR heatmap</a></li><li><a href="#20">11. Tethys round-trip &#8212; read, estimate, write</a></li><li><a href="#22">Step 1: Show a snippet of the input XML</a></li><li><a href="#23">Step 2: Read and display parsed annotation</a></li><li><a href="#24">Step 3: Remap to bundled clip and estimate SNR</a></li><li><a href="#25">Step 4: Write enriched results and show output XML snippet</a></li><li><a href="#27">Local helpers</a></li></ul></div><h2 id="1">bsnr Gallery</h2><p>Illustrated reference for the bsnr SNR estimation toolbox.</p><p><b>Part 1</b> illustrates each method on synthetic signals, with every section self-contained: signal generation, SNR estimation, and display in one block. Synthetic signals allow controlled comparison across methods at known SNR.</p><p><b>Part 2</b> demonstrates each method on real Antarctic baleen whale recordings from the IWC-SORP Annotated Library (Miller et al. 2021), with spectrogram parameters matched to the published figures.</p><p>Audio clips (CC-BY 4.0, included in <tt>examples/audio/</tt>): Miller et al. (2021). doi:10.26179/5e6056035c01b</p><p><b>To publish to HTML:</b></p><pre class="language-matlab">cd <span class="string">C:\analysis\bsnr\examples</span>
 publishDocs
 </pre><pre class="codeinput">close <span class="string">all</span>;
 galleryDir = fileparts(mfilename(<span class="string">'fullpath'</span>));
@@ -82,7 +80,7 @@ analysisRoot = <span class="string">'C:\analysis'</span>;
 deps = {
     <span class="string">'longTermRecorders'</span>, fullfile(analysisRoot, <span class="string">'longTermRecorders'</span>)
     <span class="string">'annotatedLibrary'</span>,  fullfile(analysisRoot, <span class="string">'annotatedLibrary'</span>)
-    <span class="string">'bsmTools'</span>,          fullfile(analysisRoot, <span class="string">'bsmTools'</span>)
+    <span class="string">'bsmUtils'</span>,           fullfile(analysisRoot, <span class="string">'bsmUtils'</span>)
     <span class="string">'soundFolder'</span>,       fullfile(analysisRoot, <span class="string">'soundFolder'</span>)
 };
 existingPaths = strsplit(path, pathsep);
@@ -425,6 +423,43 @@ title(gca, <span class="string">'Tight bounds (trimmed) | smoothed'</span>, <spa
 
 cleanupLoose();
 fprintf(<span class="string">'  [PASS] Section 7b complete\n\n'</span>);
+</pre><pre class="codeoutput">  [PASS] Section 7b complete
+
+</pre><img vspace="5" hspace="5" src="bsnr_gallery_09.png" alt=""> <h2 id="14">7c. Loose-bounds refinement &#8212; momentumRidge and kalmanRidge</h2><p>The motivating use case for both methods: a detector like Koogu reports a FIXED time/frequency box (class present/absent within that box, no tight bounds) rather than analyst-quality annotation bounds. <tt>ridge</tt> assumes the call occupies the whole given window, so a loose box biases its SNR estimate low. <tt>momentumRidge</tt> and <tt>kalmanRidge</tt> both infer their own PRESENT/ABSENT state per time slice and recover tight bounds from within a loose window directly, without requiring <tt>trimAnnotation</tt> as a prerequisite step.</p><p><tt>kalmanRidge</tt> (a 2-state switching-Kalman-filter tracker) is the RECOMMENDED method of the two: synthetic validation found <tt>momentumRidge</tt>'s grid-Viterbi design could not be tuned to separate noise from real signal (see snrKalmanRidge.m's docstring for the full comparison). Both are shown here for reference. Neither has yet been validated against real audio.</p><pre class="codeinput">srwSR7c  = 1000;  srwFB7c = [75 210];  srwDur7c = 1.0;  srwBuf7c = 3;
+[srwSig7c, ~] = makeSRWUpcall(srwSR7c, 0.1);
+rng(12);
+srwWbRMS7c    = 0.1 * sqrt(srwSR7c/2 / 135);
+srwNoiseBuf7c = srwWbRMS7c * randn(round(srwBuf7c * srwSR7c), 1);
+srwFullAudio7c = [srwNoiseBuf7c; srwSig7c; srwNoiseBuf7c];
+srwFullAudio7c = srwFullAudio7c * (0.9 / max(abs(srwFullAudio7c)));
+
+<span class="comment">% Loose (Koogu-style) box: wider frequency band and more time padding than</span>
+<span class="comment">% the tight box used in Section 7, simulating a fixed-size detector output</span>
+<span class="comment">% rather than a tight analyst annotation.</span>
+srwFBLoose7c = [srwFB7c(1) - 40, srwFB7c(2) + 40];
+[annotSRWLoose7c, cleanupSRW7c] = audioToFixture(srwFullAudio7c, srwSR7c, <span class="keyword">...</span>
+    srwFBLoose7c, srwDur7c, <span class="string">'SRW upcall, loose (Koogu-style) box'</span>, srwBuf7c);
+
+figLoose7c = figure(<span class="string">'Name'</span>, <span class="string">'momentumRidge + kalmanRidge (loose bounds)'</span>, <span class="keyword">...</span>
+    <span class="string">'Units'</span>, <span class="string">'pixels'</span>, <span class="string">'Position'</span>, [50 50 900 260]);
+tloLoose7c = tiledlayout(figLoose7c, 1, 3, <span class="string">'TileSpacing'</span>, <span class="string">'compact'</span>, <span class="string">'Padding'</span>, <span class="string">'compact'</span>);
+title(tloLoose7c, <span class="string">'7c. Loose-bounds refinement on SRW upcall (Koogu-style fixed box)'</span>, <span class="keyword">...</span>
+    <span class="string">'FontWeight'</span>, <span class="string">'bold'</span>);
+
+srwDispLoose7c = struct(<span class="string">'yLims'</span>, [0 250], <span class="string">'pre'</span>, 1, <span class="string">'post'</span>, 1);
+nexttile(tloLoose7c);
+snrRidgeLoose7c = runAndTitle(annotSRWLoose7c, makeParams(<span class="string">'ridge'</span>, srwDispLoose7c), <span class="keyword">...</span>
+    <span class="string">'ridge (assumes whole loose box is signal)'</span>);
+nexttile(tloLoose7c);
+snrMomLoose7c = runAndTitle(annotSRWLoose7c, makeParams(<span class="string">'momentumRidge'</span>, srwDispLoose7c), <span class="keyword">...</span>
+    <span class="string">'momentumRidge (own bounds)'</span>);
+nexttile(tloLoose7c);
+snrKalLoose7c = runAndTitle(annotSRWLoose7c, makeParams(<span class="string">'kalmanRidge'</span>, srwDispLoose7c), <span class="keyword">...</span>
+    <span class="string">'kalmanRidge (own bounds, RECOMMENDED)'</span>);
+fprintf([<span class="string">'  ridge=%.1f dB (loose box, biased low)  momentumRidge=%.1f dB  '</span> <span class="keyword">...</span>
+    <span class="string">'kalmanRidge=%.1f dB\n'</span>], snrRidgeLoose7c, snrMomLoose7c, snrKalLoose7c);
+cleanupSRW7c();
+fprintf(<span class="string">'  [PASS] Section 7c complete\n\n'</span>);
 
 
 
@@ -466,13 +501,14 @@ snrAfter8  = snrEstimate(annotTrimmed8, p8).snr(1);
 fprintf(<span class="string">'  SNR before trim: %.1f dB\n'</span>, snrBefore8);
 fprintf(<span class="string">'  SNR after trim:  %.1f dB\n'</span>, snrAfter8);
 cleanup8();
-</pre><pre class="codeoutput">  [PASS] Section 7b complete
+</pre><pre class="codeoutput">  ridge=27.9 dB (loose box, biased low)  momentumRidge=27.8 dB  kalmanRidge=27.8 dB
+  [PASS] Section 7c complete
 
   Original: 8.50 s  [100 300] Hz
   Trimmed:  6.71 s  [197 201] Hz
   SNR before trim: 13.4 dB
   SNR after trim:  29.6 dB
-</pre><img vspace="5" hspace="5" src="bsnr_gallery_09.png" alt=""> <img vspace="5" hspace="5" src="bsnr_gallery_10.png" alt=""> <h2 id="14">PART 2 &#8212; Real recordings: functional demos</h2><p>Part 2 applies all seven methods to real Antarctic baleen whale recordings from the IWC-SORP Annotated Library (Miller et al. 2021). The audio clips were extracted from DIFAR sonobuoy recordings made near Kerguelen Island by the Australian Antarctic Division.</p><p>Spectrogram parameters are matched to the published figures in Miller et al. (2021) for each call type. The ABW A call band [24&#8211;28 Hz] is too narrow for reliable ridge tracking, so those methods return NaN for that call type and the cells are blank in the comparison heatmap.</p><p>Call types covered:</p><div><ul><li><b>ABW A</b> &#8212; Antarctic blue whale (Bm) A-call: 10 s tonal, [24&#8211;28 Hz]</li><li><b>ABW B</b> &#8212; Bm B-call: 12 s tonal, [20&#8211;28 Hz]</li><li><b>ABW Z</b> &#8212; Bm Z-call: 21 s tonal, [17&#8211;28 Hz]</li><li><b>ABW D</b> &#8212; Bm D-call: 4 s FM downsweep, [44&#8211;72 Hz]</li><li><b>Fin 40Hz</b> &#8212; Fin whale 40 Hz call: 2 s pulsed, [32&#8211;61 Hz]</li><li><b>Fin 20Hz</b> &#8212; Fin whale 20 Hz call: 4 s tonal, [15&#8211;35 Hz]</li></ul></div><pre class="codeinput">callTypes = {
+</pre><img vspace="5" hspace="5" src="bsnr_gallery_10.png" alt=""> <img vspace="5" hspace="5" src="bsnr_gallery_11.png" alt=""> <h2 id="15">PART 2 &#8212; Real recordings: functional demos</h2><p>Part 2 applies all seven methods to real Antarctic baleen whale recordings from the IWC-SORP Annotated Library (Miller et al. 2021). The audio clips were extracted from DIFAR sonobuoy recordings made near Kerguelen Island by the Australian Antarctic Division.</p><p>Spectrogram parameters are matched to the published figures in Miller et al. (2021) for each call type. The ABW A call band [24&#8211;28 Hz] is too narrow for reliable ridge tracking, so those methods return NaN for that call type and the cells are blank in the comparison heatmap.</p><p>Call types covered:</p><div><ul><li><b>ABW A</b> &#8212; Antarctic blue whale (Bm) A-call: 10 s tonal, [24&#8211;28 Hz]</li><li><b>ABW B</b> &#8212; Bm B-call: 12 s tonal, [20&#8211;28 Hz]</li><li><b>ABW Z</b> &#8212; Bm Z-call: 21 s tonal, [17&#8211;28 Hz]</li><li><b>ABW D</b> &#8212; Bm D-call: 4 s FM downsweep, [44&#8211;72 Hz]</li><li><b>Fin 40Hz</b> &#8212; Fin whale 40 Hz call: 2 s pulsed, [32&#8211;61 Hz]</li><li><b>Fin 20Hz</b> &#8212; Fin whale 20 Hz call: 4 s tonal, [15&#8211;35 Hz]</li></ul></div><pre class="codeinput">callTypes = {
   <span class="string">'ABW A'</span>    <span class="string">'abw_a'</span>  10   10   [24  28]
   <span class="string">'ABW B'</span>    <span class="string">'abw_b'</span>  13   12   [20  28]
   <span class="string">'ABW Z'</span>    <span class="string">'abw_z'</span>  17   21   [17  28]
@@ -512,13 +548,13 @@ availableIdx = find(callAvailable);
 nAvailable   = numel(availableIdx);
 fprintf(<span class="string">'\n%d/%d call types available.\n'</span>, nAvailable, nCallTypes);
 
-methodNames = {<span class="string">'spectrogram'</span>, <span class="string">'spectrogramSlices'</span>, <span class="string">'ridge'</span>, <span class="keyword">...</span>
-               <span class="string">'synchrosqueeze'</span>, <span class="string">'quantiles'</span>, <span class="string">'nist'</span>, <span class="string">'timeDomain'</span>};
+methodNames = {<span class="string">'spectrogram'</span>, <span class="string">'spectrogramSlices'</span>, <span class="string">'ridge'</span>, <span class="string">'momentumRidge'</span>, <span class="keyword">...</span>
+               <span class="string">'kalmanRidge'</span>, <span class="string">'synchrosqueeze'</span>, <span class="string">'quantiles'</span>, <span class="string">'nist'</span>, <span class="string">'timeDomain'</span>};
 nMethods    = numel(methodNames);
 snrByMethod = nan(nMethods, nCallTypes);
 </pre><pre class="codeoutput">
 6/6 call types available.
-</pre><h2 id="15">8b. Annotation trimming &#8212; real ABW D-call</h2><p>The same trimming applied to a real ABW D-call from the IWC-SORP Annotated Library. The original annotation has tight analyst bounds; we extend them to simulate generous buffering, then trim back. This section requires the audio clips in <tt>examples/audio/</tt>.</p><pre class="codeinput">dIdx9 = find(strcmp(callTypes(:,1), <span class="string">'ABW D'</span>), 1);
+</pre><h2 id="16">8b. Annotation trimming &#8212; real ABW D-call</h2><p>The same trimming applied to a real ABW D-call from the IWC-SORP Annotated Library. The original annotation has tight analyst bounds; we extend them to simulate generous buffering, then trim back. This section requires the audio clips in <tt>examples/audio/</tt>.</p><pre class="codeinput">dIdx9 = find(strcmp(callTypes(:,1), <span class="string">'ABW D'</span>), 1);
 <span class="keyword">if</span> ~isempty(dIdx9) &amp;&amp; callAvailable(dIdx9)
     annotD9 = callAnnots{dIdx9};
 
@@ -554,15 +590,13 @@ snrByMethod = nan(nMethods, nCallTypes);
   Trimmed:  2.67 s  [43 66] Hz
   SNR before trim: -0.5 dB
   SNR after trim:  5.3 dB
-</pre><img vspace="5" hspace="5" src="bsnr_gallery_11.png" alt=""> <h2 id="16">9a. Tonal calls &#8212; ABW A, B, Z</h2><p>Three Antarctic blue whale tonal calls covering a range of bandwidths and durations. The narrow [24&#8211;28 Hz] band of the A-call has fewer than 3 FFT bins at the nSlices-derived nfft, so <tt>ridge</tt> and <tt>synchrosqueeze</tt> return NaN for that call type.</p><pre class="codeinput">tonalIdx = find(ismember(callTypes(:,1), {<span class="string">'ABW A'</span>, <span class="string">'ABW B'</span>, <span class="string">'ABW Z'</span>}) &amp; callAvailable);
+</pre><img vspace="5" hspace="5" src="bsnr_gallery_12.png" alt=""> <h2 id="17">9a. Tonal calls &#8212; ABW A, B, Z</h2><p>Three Antarctic blue whale tonal calls covering a range of bandwidths and durations. The narrow [24&#8211;28 Hz] band of the A-call has fewer than 3 FFT bins at the nSlices-derived nfft, so <tt>ridge</tt> and <tt>synchrosqueeze</tt> return NaN for that call type.</p><pre class="codeinput">tonalIdx = find(ismember(callTypes(:,1), {<span class="string">'ABW A'</span>, <span class="string">'ABW B'</span>, <span class="string">'ABW Z'</span>}) &amp; callAvailable);
 snrByMethod = drawRealCallFigure(tonalIdx, callTypes, callAnnots, callSP, <span class="keyword">...</span>
     methodNames, snrByMethod, <span class="string">'9a. Tonal calls &#8212; ABW A, B, Z'</span>);
-</pre><pre class="codeoutput">Warning: Fewer than 3 FFT bins in [24.0 28.0] Hz &#8212; cannot track ridge. 
-Warning: Fewer than 3 frequency bins in [24.0 28.0] Hz. 
-</pre><img vspace="5" hspace="5" src="bsnr_gallery_12.png" alt=""> <h2 id="17">9b. FM and pulsed calls &#8212; ABW D, Fin 40Hz, Fin 20Hz</h2><p>A frequency-modulated downsweep (ABW D) and two call types from fin whales. These have wider bands, shorter durations, or pulsed structure, providing a contrast with the narrow tonal calls in 8a.</p><pre class="codeinput">fmIdx = find(ismember(callTypes(:,1), {<span class="string">'ABW D'</span>, <span class="string">'Fin 40Hz'</span>, <span class="string">'Fin 20Hz'</span>}) &amp; callAvailable);
+</pre><img vspace="5" hspace="5" src="bsnr_gallery_13.png" alt=""> <h2 id="18">9b. FM and pulsed calls &#8212; ABW D, Fin 40Hz, Fin 20Hz</h2><p>A frequency-modulated downsweep (ABW D) and two call types from fin whales. These have wider bands, shorter durations, or pulsed structure, providing a contrast with the narrow tonal calls in 8a.</p><pre class="codeinput">fmIdx = find(ismember(callTypes(:,1), {<span class="string">'ABW D'</span>, <span class="string">'Fin 40Hz'</span>, <span class="string">'Fin 20Hz'</span>}) &amp; callAvailable);
 snrByMethod = drawRealCallFigure(fmIdx, callTypes, callAnnots, callSP, <span class="keyword">...</span>
     methodNames, snrByMethod, <span class="string">'9b. FM and pulsed calls &#8212; ABW D, Fin 40Hz, Fin 20Hz'</span>);
-</pre><img vspace="5" hspace="5" src="bsnr_gallery_13.png" alt=""> <h2 id="18">10. Method comparison &#8212; SNR heatmap</h2><p>SNR estimates (dB, simple power ratio) for all seven methods across all available call types. Ridge and synchrosqueeze report per-bin SNR and are not directly comparable to the band-average methods; they are included for completeness and shown in the same colour scale.</p><pre class="codeinput">colLabels = strrep(callTypes(availableIdx, 1)', <span class="string">' '</span>, <span class="string">'_'</span>);
+</pre><img vspace="5" hspace="5" src="bsnr_gallery_14.png" alt=""> <h2 id="19">10. Method comparison &#8212; SNR heatmap</h2><p>SNR estimates (dB, simple power ratio) for all seven methods across all available call types. Ridge and synchrosqueeze report per-bin SNR and are not directly comparable to the band-average methods; they are included for completeness and shown in the same colour scale.</p><pre class="codeinput">colLabels = strrep(callTypes(availableIdx, 1)', <span class="string">' '</span>, <span class="string">'_'</span>);
 snrTable  = array2table(snrByMethod(:, availableIdx), <span class="keyword">...</span>
     <span class="string">'RowNames'</span>, methodNames, <span class="string">'VariableNames'</span>, colLabels);
 disp(snrTable);
@@ -598,6 +632,8 @@ fprintf(<span class="string">'Audio: Miller et al. (2021) doi:10.26179/5e6056035
     spectrogram          6.5481    6.1112    9.7403    5.2091     6.2017      9.0338 
     spectrogramSlices    4.4271     5.419    9.2957    4.4495      2.963      8.4065 
     ridge                   NaN    10.783      17.1    10.672     9.1694      14.111 
+    momentumRidge           NaN    13.153    17.325    12.484     15.735      17.399 
+    kalmanRidge             NaN    15.078    21.086    13.983     17.136      19.672 
     synchrosqueeze          NaN    12.958    19.253    12.048     11.422      15.716 
     quantiles            6.0787    11.888    14.668     11.26     16.125      20.778 
     nist                     27        28     14.75        25         28        33.5 
@@ -606,7 +642,7 @@ fprintf(<span class="string">'Audio: Miller et al. (2021) doi:10.26179/5e6056035
 
 === gallery complete ===
 Audio: Miller et al. (2021) doi:10.26179/5e6056035c01b
-</pre><img vspace="5" hspace="5" src="bsnr_gallery_14.png" alt=""> <h2 id="19">11. Tethys round-trip &#8212; read, estimate, write</h2><p>Demonstrates the full workflow: reading detections from a Tethys XML file, estimating SNR, and writing enriched results back as Tethys-compatible XML.</p><p>The bundled tethys_example.xml contains 5 Antarctic blue whale Z-call detections in Tethys 3.x Detections format (Casey Station 2019). In a real workflow, replace this file with your own Tethys export or a document from a Tethys server query.</p><pre class="codeinput">fprintf(<span class="string">'\n--- Section 11: Tethys round-trip ---\n'</span>);
+</pre><img vspace="5" hspace="5" src="bsnr_gallery_15.png" alt=""> <h2 id="20">11. Tethys round-trip &#8212; read, estimate, write</h2><p>Demonstrates the full workflow: reading detections from a Tethys XML file, estimating SNR, and writing enriched results back as Tethys-compatible XML.</p><p>The bundled tethys_example.xml contains 5 Antarctic blue whale Z-call detections in Tethys 3.x Detections format (Casey Station 2019). In a real workflow, replace this file with your own Tethys export or a document from a Tethys server query.</p><pre class="codeinput">fprintf(<span class="string">'\n--- Section 11: Tethys round-trip ---\n'</span>);
 
 tethysXml  = fullfile(fileparts(mfilename(<span class="string">'fullpath'</span>)), <span class="string">'tethys_example.xml'</span>);
 audioDir   = fullfile(fileparts(mfilename(<span class="string">'fullpath'</span>)), <span class="string">'audio'</span>, <span class="string">'abw_z'</span>);
@@ -614,7 +650,7 @@ audioDir   = fullfile(fileparts(mfilename(<span class="string">'fullpath'</span>
 <span class="keyword">if</span> ~isfile(tethysXml)
     fprintf(<span class="string">'  tethys_example.xml not found &#8212; skipping section 11.\n'</span>);
 <span class="keyword">else</span>
-</pre><h2 id="21">Step 1: Show a snippet of the input XML</h2><pre class="codeinput">    fprintf(<span class="string">'\nStep 1 &#8212; Input Tethys XML (tethys_example.xml):\n'</span>);
+</pre><h2 id="22">Step 1: Show a snippet of the input XML</h2><pre class="codeinput">    fprintf(<span class="string">'\nStep 1 &#8212; Input Tethys XML (tethys_example.xml):\n'</span>);
     fprintf(<span class="string">'%s\n'</span>, repmat(<span class="string">'-'</span>, 1, 60));
     xmlLines = strsplit(fileread(tethysXml), newline);
     <span class="comment">% Print the first Detection element (lines ~40-55)</span>
@@ -646,7 +682,7 @@ Step 1 &#8212; Input Tethys XML (tethys_example.xml):
   &lt;/Parameters&gt;
   &lt;/Detection&gt;
 ------------------------------------------------------------
-</pre><h2 id="22">Step 2: Read and display parsed annotation</h2><pre class="codeinput">    fprintf(<span class="string">'\nStep 2 &#8212; readTethysDetections &#8594; bsnr annotation struct:\n'</span>);
+</pre><h2 id="23">Step 2: Read and display parsed annotation</h2><pre class="codeinput">    fprintf(<span class="string">'\nStep 2 &#8212; readTethysDetections &#8594; bsnr annotation struct:\n'</span>);
     annotsT = readTethysDetections(tethysXml, audioDir);
     an = annotsT(1);
 
@@ -662,7 +698,7 @@ Step 2 &#8212; readTethysDetections &#8594; bsnr annotation struct:
   Duration:   21.0 s
   Freq:       [17  28] Hz
   Type:       
-</pre><h2 id="23">Step 3: Remap to bundled clip and estimate SNR</h2><p>Start/End in the example file are Casey 2019 absolute UTC. Remap to the bundled ABW Z-call clip for demonstration.</p><pre class="codeinput">    sf = wavFolderInfo(audioDir, <span class="string">''</span>, false, false);
+</pre><h2 id="24">Step 3: Remap to bundled clip and estimate SNR</h2><p>Start/End in the example file are Casey 2019 absolute UTC. Remap to the bundled ABW Z-call clip for demonstration.</p><pre class="codeinput">    sf = wavFolderInfo(audioDir, <span class="string">''</span>, false, false);
     annotsT(1).t0          = sf(1).startDate + 17/86400;
     annotsT(1).tEnd        = annotsT(1).t0 + annotsT(1).duration / 86400;
     annotsT(1).soundFolder = audioDir;
@@ -674,7 +710,7 @@ Step 2 &#8212; readTethysDetections &#8594; bsnr annotation struct:
 </pre><pre class="codeoutput">
 Step 3 &#8212; snrEstimate (spectrogramSlices, nfft=512):
   SNR = 9.5 dB
-</pre><h2 id="24">Step 4: Write enriched results and show output XML snippet</h2><pre class="codeinput">    outXml = fullfile(tempdir, <span class="string">'bsnr_tethys_results.xml'</span>);
+</pre><h2 id="25">Step 4: Write enriched results and show output XML snippet</h2><pre class="codeinput">    outXml = fullfile(tempdir, <span class="string">'bsnr_tethys_results.xml'</span>);
     writeTethysXml(result11, annotsT, <span class="keyword">...</span>
         <span class="string">'project'</span>,      <span class="string">'AADC-Casey2019'</span>, <span class="keyword">...</span>
         <span class="string">'deploymentId'</span>, <span class="string">'Casey2019_01'</span>, <span class="keyword">...</span>
@@ -719,7 +755,7 @@ Step 4 &#8212; Output XML snippet (first Detection with SNR_dB added):
 </pre><pre class="codeinput"><span class="keyword">end</span>
 </pre><pre class="codeoutput">
 --- Section 11: Tethys round-trip ---
-</pre><h2 id="26">Local helpers</h2><pre class="codeinput"><span class="keyword">function</span> snrValue = runAndTitle(annot, params, titleStr)
+</pre><h2 id="27">Local helpers</h2><pre class="codeinput"><span class="keyword">function</span> snrValue = runAndTitle(annot, params, titleStr)
 snrValue = snrEstimate(annot, params).snr(1);
 title(gca, titleStr, <span class="string">'interpreter'</span>, <span class="string">'none'</span>, <span class="string">'FontSize'</span>, 8);
 <span class="keyword">end</span>
@@ -855,7 +891,7 @@ analysisRoot = 'C:\analysis';
 deps = {
     'longTermRecorders', fullfile(analysisRoot, 'longTermRecorders')
     'annotatedLibrary',  fullfile(analysisRoot, 'annotatedLibrary')
-    'bsmTools',          fullfile(analysisRoot, 'bsmTools')
+    'bsmUtils',           fullfile(analysisRoot, 'bsmUtils')
     'soundFolder',       fullfile(analysisRoot, 'soundFolder')
 };
 existingPaths = strsplit(path, pathsep);
@@ -1381,6 +1417,59 @@ title(gca, 'Tight bounds (trimmed) | smoothed', 'FontSize', 8);
 cleanupLoose();
 fprintf('  [PASS] Section 7b complete\n\n');
 
+%% 7c. Loose-bounds refinement — momentumRidge and kalmanRidge
+% The motivating use case for both methods: a detector like Koogu reports
+% a FIXED time/frequency box (class present/absent within that box, no
+% tight bounds) rather than analyst-quality annotation bounds. |ridge|
+% assumes the call occupies the whole given window, so a loose box biases
+% its SNR estimate low. |momentumRidge| and |kalmanRidge| both infer their
+% own PRESENT/ABSENT state per time slice and recover tight bounds from
+% within a loose window directly, without requiring |trimAnnotation| as a
+% prerequisite step.
+%
+% |kalmanRidge| (a 2-state switching-Kalman-filter tracker) is the
+% RECOMMENDED method of the two: synthetic validation found
+% |momentumRidge|'s grid-Viterbi design could not be tuned to separate
+% noise from real signal (see snrKalmanRidge.m's docstring for the full
+% comparison). Both are shown here for reference. Neither has yet been
+% validated against real audio.
+
+srwSR7c  = 1000;  srwFB7c = [75 210];  srwDur7c = 1.0;  srwBuf7c = 3;
+[srwSig7c, ~] = makeSRWUpcall(srwSR7c, 0.1);
+rng(12);
+srwWbRMS7c    = 0.1 * sqrt(srwSR7c/2 / 135);
+srwNoiseBuf7c = srwWbRMS7c * randn(round(srwBuf7c * srwSR7c), 1);
+srwFullAudio7c = [srwNoiseBuf7c; srwSig7c; srwNoiseBuf7c];
+srwFullAudio7c = srwFullAudio7c * (0.9 / max(abs(srwFullAudio7c)));
+
+% Loose (Koogu-style) box: wider frequency band and more time padding than
+% the tight box used in Section 7, simulating a fixed-size detector output
+% rather than a tight analyst annotation.
+srwFBLoose7c = [srwFB7c(1) - 40, srwFB7c(2) + 40];
+[annotSRWLoose7c, cleanupSRW7c] = audioToFixture(srwFullAudio7c, srwSR7c, ...
+    srwFBLoose7c, srwDur7c, 'SRW upcall, loose (Koogu-style) box', srwBuf7c);
+
+figLoose7c = figure('Name', 'momentumRidge + kalmanRidge (loose bounds)', ...
+    'Units', 'pixels', 'Position', [50 50 900 260]);
+tloLoose7c = tiledlayout(figLoose7c, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+title(tloLoose7c, '7c. Loose-bounds refinement on SRW upcall (Koogu-style fixed box)', ...
+    'FontWeight', 'bold');
+
+srwDispLoose7c = struct('yLims', [0 250], 'pre', 1, 'post', 1);
+nexttile(tloLoose7c);
+snrRidgeLoose7c = runAndTitle(annotSRWLoose7c, makeParams('ridge', srwDispLoose7c), ...
+    'ridge (assumes whole loose box is signal)');
+nexttile(tloLoose7c);
+snrMomLoose7c = runAndTitle(annotSRWLoose7c, makeParams('momentumRidge', srwDispLoose7c), ...
+    'momentumRidge (own bounds)');
+nexttile(tloLoose7c);
+snrKalLoose7c = runAndTitle(annotSRWLoose7c, makeParams('kalmanRidge', srwDispLoose7c), ...
+    'kalmanRidge (own bounds, RECOMMENDED)');
+fprintf(['  ridge=%.1f dB (loose box, biased low)  momentumRidge=%.1f dB  ' ...
+    'kalmanRidge=%.1f dB\n'], snrRidgeLoose7c, snrMomLoose7c, snrKalLoose7c);
+cleanupSRW7c();
+fprintf('  [PASS] Section 7c complete\n\n');
+
 
 
 
@@ -1482,8 +1571,8 @@ availableIdx = find(callAvailable);
 nAvailable   = numel(availableIdx);
 fprintf('\n%d/%d call types available.\n', nAvailable, nCallTypes);
 
-methodNames = {'spectrogram', 'spectrogramSlices', 'ridge', ...
-               'synchrosqueeze', 'quantiles', 'nist', 'timeDomain'};
+methodNames = {'spectrogram', 'spectrogramSlices', 'ridge', 'momentumRidge', ...
+               'kalmanRidge', 'synchrosqueeze', 'quantiles', 'nist', 'timeDomain'};
 nMethods    = numel(methodNames);
 snrByMethod = nan(nMethods, nCallTypes);
 

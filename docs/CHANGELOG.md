@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.4.0-beta — 2026-07-24
 
 ### New method — kalmanRidge (RECOMMENDED for loose-bounds refinement)
 
