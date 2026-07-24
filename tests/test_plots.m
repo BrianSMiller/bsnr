@@ -17,6 +17,10 @@ function test_plots()
 %   Figure 6  quantiles           (with 85th/15th percentile contours)
 %   Figure 7  spectrogram+Lurton
 %   Figure 8  nist                (histogram method)
+%   Figure 9  trimAnnotation diagnostic
+%   Figure 10 momentumRidge       (grid-Viterbi presence/absence tracker)
+%   Figure 11 kalmanRidge         (switching-Kalman presence/absence tracker,
+%                                 RECOMMENDED for loose-bounds refinement)
 %
 % Figures are left open for inspection. Close all with: close all
 
@@ -141,7 +145,7 @@ figW   = 300 * nCols;
 figH   = 350;
 figPos = [50 50 figW figH];
 
-nMethods = 8;
+nMethods = 10;
 snrTable = nan(nMethods, nCols);
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -347,6 +351,44 @@ assert(hasContent, 'Figure 9: all axes are empty — check plotTrimDiagnostic');
 fprintf('  [PASS] Figure 9 complete\n');
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Figure 10: momentumRidge
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+fprintf('--- Figure 10: momentumRidge ---\n');
+fig10 = figure('Name','momentumRidge','Position',figPos);
+tlo10 = tiledlayout(fig10,1,nCols,'TileSpacing','compact','Padding','compact');
+title(tlo10,'momentumRidge','interpreter','none');
+for s = 1:nCols
+    nexttile(tlo10);
+    p = struct('snrType','momentumRidge','showClips',true,'pauseAfterPlot',false,...
+        'plotParams',allSP{s});
+    snr = snrEstimate(allAnnots{s}, p).snr(1);
+    snrTable(9,s) = snr;
+    title(gca, sprintf('%s | %.1f dB', colLabels{s}, snr), 'interpreter','none','FontSize',8);
+    fprintf('  %s: SNR=%.2f dB\n', colLabels{s}, snr);
+end
+fprintf('  [PASS] Figure 10 complete\n');
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Figure 11: kalmanRidge
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+fprintf('--- Figure 11: kalmanRidge ---\n');
+fig11 = figure('Name','kalmanRidge','Position',figPos);
+tlo11 = tiledlayout(fig11,1,nCols,'TileSpacing','compact','Padding','compact');
+title(tlo11,'kalmanRidge','interpreter','none');
+for s = 1:nCols
+    nexttile(tlo11);
+    p = struct('snrType','kalmanRidge','showClips',true,'pauseAfterPlot',false,...
+        'plotParams',allSP{s});
+    snr = snrEstimate(allAnnots{s}, p).snr(1);
+    snrTable(10,s) = snr;
+    title(gca, sprintf('%s | %.1f dB', colLabels{s}, snr), 'interpreter','none','FontSize',8);
+    fprintf('  %s: SNR=%.2f dB\n', colLabels{s}, snr);
+end
+fprintf('  [PASS] Figure 11 complete\n');
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Cleanup and summary
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -355,7 +397,8 @@ srwCleanup();
 bdCleanup();
 
 methodNames = {'spectrogram','spectrogramSlices','timeDomain','ridge',...
-               'synchrosqueeze','quantiles','spectrogram(Lurton)','nist'};
+               'synchrosqueeze','quantiles','spectrogram(Lurton)','nist',...
+               'momentumRidge','kalmanRidge'};
 sigNames    = strrep(colLabels, ' ', '_');
 sigNames    = strrep(sigNames, '(', '');
 sigNames    = strrep(sigNames, ')', '');
