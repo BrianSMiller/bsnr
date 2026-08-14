@@ -504,6 +504,15 @@ resultTable.duration      = (outTEndVec - outT0Vec) * 86400;
 resultTable.freq          = [outFLowVec, outFHighVec];
 resultTable.boundsRefined = boundsRefinedVec;
 
+% ---- detection-table contract: fLow/fHigh derived from freq ------------
+% freq just above is this function's own authoritative output (refined
+% where boundsRefined==true, pass-through otherwise). syncFreqBounds
+% derives fLow/fHigh to match rather than leaving every caller to unpack
+% freq(:,1)/freq(:,2) by hand -- see syncFreqBounds.m (annotatedLibrary)
+% for the shared fLow/fHigh<->freq contract this and matchbox's
+% multiCaptureHistory*.m both honour.
+resultTable = syncFreqBounds(resultTable, 'freq');
+
 [rmsSignal, rmsNoise, noiseVar, fileInfo] = deal([], [], [], []);
 snr = resultTable;
 
