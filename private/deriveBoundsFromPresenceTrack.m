@@ -56,6 +56,29 @@ else
     retainedFrames = find(presentMask, 1, 'first'):find(presentMask, 1, 'last');
 end
 
+if numel(retainedFrames) < 2
+    % A single retained frame gives t0==tEnd and fLow==fHigh by
+    % construction (T(k):T(k) is one point; prctile of one value at any
+    % percentile returns that value) -- zero duration and zero bandwidth,
+    % not a genuine measurement. Both are perfectly finite, so callers
+    % checking isfinite(t0)/isfinite(tEnd) alone (as snrEstimateImpl does
+    % when deciding boundsRefined) would silently accept this as a
+    % trustworthy result. Route it through the same NaN-bounds path as
+    % the never-present case instead, so it's correctly treated as no
+    % detection rather than a degenerate one.
+    warning('deriveBoundsFromPresenceTrack:degenerateRun', ...
+        ['Longest inferred PRESENT run is only %d frame(s) -- t0==tEnd and ' ...
+         'fLow==fHigh would result by construction (zero duration/bandwidth), ' ...
+         'not a genuine measurable call. Treating as no-detection, same as ' ...
+         'the never-present case, rather than returning degenerate-but-finite ' ...
+         'bounds that pass isfinite() checks downstream. Check onsetCost_dB/ ' ...
+         'meanPresentDuration_frames if this happens often.'], ...
+        numel(retainedFrames));
+    bounds = struct('t0', NaN, 'tEnd', NaN, 'fLow', NaN, 'fHigh', NaN, ...
+        'nFramesPresent', sum(presentMask), 'nFramesTotal', numel(presentMask));
+    return
+end
+
 bounds.t0 = T(retainedFrames(1));
 bounds.tEnd = T(retainedFrames(end));
 bounds.fLow = prctile(freqTrack(retainedFrames), opt.percentiles(1));
