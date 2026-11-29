@@ -117,13 +117,15 @@ else
     passed(13) = true;   % skipped counts as pass
     elapsed(13) = 0;
 end
-    nTests = 13;
+    [passed(14), elapsed(14)] = runOne('test_templateAnnotation', verbose, @() test_templateAnnotation());
+    nTests = 14;
 else
     [passed(7), elapsed(7)] = runOne('test_snrEstimate_batch', verbose, @() test_snrEstimate_batch(runParallel));
     [passed(8), elapsed(8)] = runOne('test_snrEstimate_noiseWindows', verbose, @() test_snrEstimate_noiseWindows());
     [passed(9), elapsed(9)] = runOne('test_snrEstimate_outputs', verbose, @() test_snrEstimate_outputs());
     [passed(10), elapsed(10)] = runOne('test_trimAnnotation', verbose, @() test_trimAnnotation(runParallel));
-    nTests = 10;
+    [passed(11), elapsed(11)] = runOne('test_templateAnnotation', verbose, @() test_templateAnnotation());
+    nTests = 11;
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -135,13 +137,13 @@ if runPlots
              'test_snrEstimate_methods', 'test_removeClicks', 'test_calibration', ...
              'test_plots', 'test_snrEstimate_batch', 'test_snrEstimate_noiseWindows', ...
              'test_snrEstimate_outputs', 'test_trimAnnotation', 'test_tethys', ...
-             'test_parallel_performance'};
+             'test_parallel_performance', 'test_templateAnnotation'};
 else
     names = {'test_snrMethods', 'test_snrEstimate_scalar', 'test_snrEstimate_correctness', ...
              'test_snrEstimate_methods', 'test_removeClicks', 'test_calibration', ...
              'test_snrEstimate_batch', 'test_snrEstimate_noiseWindows', ...
-             'test_snrEstimate_outputs', 'test_trimAnnotation', 'test_tethys', ...
-             'test_parallel_performance'};
+             'test_snrEstimate_outputs', 'test_trimAnnotation', ...
+             'test_templateAnnotation'};
 end
 
 fprintf('\n==============================================\n');
