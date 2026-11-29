@@ -38,6 +38,20 @@ boxes. Reference: Hory, Martin & Chehikian (2002), "Spectrogram segmentation
 by means of statistical features for non-stationary signal interpretation."
 IEEE Trans. Signal Processing 50(12), 2915–2925.
 
+### templateAnnotation follow-ups
+- Run `tests/manual_templateAnnotation_vs_callign.m` on the Kerguelen
+  templates and calls; expect lags within a frame of callign's.
+- Diagnostic plot (crop, template and placed box), like
+  `plotTrimDiagnostic`.
+- If batches are slow, replace the loop over lags in `templateBestLag.m`
+  with callign's running-sum form (one FFT cross-correlation per call).
+- The template file reserves a `mask` field: the template's bright cells
+  as a time-frequency mask, the natural next step for the TF mask input
+  below.
+- Test whether template boxes give more consistent SNR than analysts' or
+  detectors' boxes: in a multi-observer capture history, the SNRs that two
+  observers' boxes give for the same call should agree more closely.
+
 ### Contour and non-rectangular annotation support
 Accept richer annotation formats from contour-based detectors (e.g. silbido
 profundo — Conant et al. 2022, JASA 152(6)) and mask-based deep learning

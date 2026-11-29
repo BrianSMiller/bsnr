@@ -54,5 +54,14 @@
       {"name": "noiseDelay",           "kind": "namevalue", "type": ["double", "scalar"],                                                 "purpose": "Gap between signal and noise (s)"},
       {"name": "noiseDuration_s",      "kind": "namevalue", "type": ["double", "scalar"],                                                 "purpose": "Noise window duration (s)"}
     ]
+  },
+  "templateAnnotation": {
+    "inputs": [
+      {"name": "annots",            "kind": "required",  "type": ["any"],                "purpose": "Annotation struct, struct array, or table"},
+      {"name": "template",          "kind": "required",  "type": [["char"], ["string"], ["struct"]], "purpose": "callign template file (JSON) or its decoded struct"},
+      {"name": "level",             "kind": "namevalue", "type": ["double", "scalar"],   "purpose": "Re-derive the box at this fraction of the peak; default NaN (file's box)"},
+      {"name": "minScore",          "kind": "namevalue", "type": ["double", "scalar"],   "purpose": "Calls scoring below keep their bounds; default -Inf"},
+      {"name": "parallelThreshold", "kind": "namevalue", "type": ["double", "scalar"],   "purpose": "Min annotations to trigger parfor"}
+    ]
   }
 }

@@ -15,6 +15,9 @@
 %   trimAnnotation        - Trim annotation bounds to central signal energy
 %                           before passing to snrEstimate. Accepts name-value pairs:
 %                             trimAnnotation(annot, 'energyPercentile', 10, 'showPlot', true)
+%   templateAnnotation    - Give each call a box of fixed size, placed by
+%                           aligning it to a callign template (JSON):
+%                             templateAnnotation(annot, 'Bp-Downsweep_Kerguelen.json')
 %   removeClicks          - Suppress impulsive noise (PAMGuard soft amplitude gate)
 %   readTethysDetections  - Convert Tethys Detections XML or struct to bsnr
 %                           annotation array
@@ -183,7 +186,7 @@
 % TEST SUITE
 %   run('run_tests.m')
 %
-% See also snrEstimate, trimAnnotation, removeClicks.
+% See also snrEstimate, trimAnnotation, templateAnnotation, removeClicks.
 
 % Brian Miller, Australian Antarctic Division.
 % https://github.com/BrianSMiller/bsnr

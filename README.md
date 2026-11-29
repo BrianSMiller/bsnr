@@ -8,6 +8,7 @@ MATLAB toolbox for estimating signal-to-noise ratio of bioacoustic detections fr
 
 - **Nine SNR methods** spanning bioacoustic, speech, and engineering approaches
 - **Annotation trimming** (`trimAnnotation`) — tighten analyst bounds to signal energy before SNR estimation
+- **Template boxes** (`templateAnnotation`) — align each call to a template made by [callign](https://github.com/BrianSMiller/callign) and give it the template's box, so every call of a type is measured over a box of the same size
 - **Three display types** per method — spectrogram, time series, or histogram
 - **Calibrated acoustic levels** (dB re 1 µPa) from instrument metadata
 - **Click removal** for recordings with impulsive interference
@@ -190,12 +191,13 @@ bsnr/
 ├── bsnr.m                       Help/doc entry point
 ├── snrEstimate.m                Public entry point — struct or name-value input
 ├── trimAnnotation.m             Trim annotation bounds to signal energy
+├── templateAnnotation.m         Fixed-size box placed by aligning to a callign template
 ├── removeClicks.m               Impulsive noise suppression
 ├── readTethysDetections.m       Convert Tethys Detections XML/struct to bsnr annotations
 ├── writeTethysXml.m             Write bsnr results as Tethys-compatible Detections XML
 ├── run_tests.m                  Test suite runner
 ├── resources/
-│   └── functionSignatures.json  Tab-completion for snrEstimate + trimAnnotation
+│   └── functionSignatures.json  Tab-completion for snrEstimate, trimAnnotation, templateAnnotation
 ├── private/
 │   ├── snrEstimateImpl.m        Full snrEstimate implementation (arguments block)
 │   ├── snrSpectrogram.m         Spectrogram method
@@ -214,7 +216,12 @@ bsnr/
 │   ├── plotLurtonHistogram.m    Lurton histogram wrapper
 │   ├── plotQuantilesHistogram.m Quantiles TF cell histogram
 │   ├── resolveDisplayType.m     Display type selection logic
+│   ├── readTemplateFile.m       Read and check a callign template file (JSON)
+│   ├── templateSpectrogram.m    Spectrogram matching callign's, noise floor removed
+│   ├── templateBestLag.m        Best lag of a crop against a template (Pearson)
+│   ├── templateBoxFromValues.m  A template's box at a level (callign's rule)
 │   ├── test_snrMethods.m        Unit tests for internal method functions
+│   ├── test_templateAnnotation.m  templateAnnotation tests
 │   └── test_removeClicks.m      Unit tests for removeClicks
 ├── experimental/
 │   └── snrWADA.m                WADA-SNR (Kim & Stern 2008; not yet integrated)
@@ -236,6 +243,7 @@ bsnr/
     ├── test_snrEstimate_scalar.m     Scalar input tests
     ├── test_calibration.m            Calibrated level recovery tests
     ├── test_trimAnnotation.m         trimAnnotation tests
+    ├── manual_templateAnnotation_vs_callign.m  templateAnnotation lags vs callign's (manual)
     └── test_plots.m                  Visual inspection tests
 ```
 

@@ -32,6 +32,7 @@ bsnr/
 ├── bsnr.m                          Main entry point / help file
 ├── snrEstimate.m                   Public API — thin wrapper
 ├── trimAnnotation.m                Annotation trimming
+├── templateAnnotation.m            Fixed-size template box, placed by alignment
 ├── removeClicks.m                  Click suppression
 ├── readTethysDetections.m          Tethys XML → annotation table
 ├── writeTethysXml.m                Annotation table → Tethys XML
@@ -69,7 +70,12 @@ bsnr/
 │   ├── plotQuantilesHistogram.m    Display: quantiles histogram
 │   ├── colorbarFixTickLabel.m      Utility: colorbar formatting
 │   ├── spectroAnnotationAndNoise.m Diagnostic spectrogram plot
+│   ├── readTemplateFile.m          Read and check a callign template file
+│   ├── templateSpectrogram.m       callign-matching spectrogram, floor removed
+│   ├── templateBestLag.m           Lag search, Pearson correlation
+│   ├── templateBoxFromValues.m     A template's box at a level
 │   ├── test_snrMethods.m           Unit tests for SNR methods (needs private/)
+│   ├── test_templateAnnotation.m   templateAnnotation tests (needs private/)
 │   └── test_removeClicks.m         Click suppression tests
 │
 ├── tests/                          Tests and fixtures (all need private/ on path)
@@ -88,6 +94,7 @@ bsnr/
 │   ├── test_snrEstimate_scalar.m
 │   ├── test_tethys.m               Tethys I/O round-trip tests
 │   ├── test_trimAnnotation.m       trimAnnotation tests
+│   ├── manual_templateAnnotation_vs_callign.m  templateAnnotation lags vs callign's (manual, real data)
 │   ├── test_parallel_performance.m Parallel timing benchmark (manual)
 │   ├── debug_calibration.m         Development utility
 │   └── verify_calibration_pwelch.m Development utility
@@ -298,6 +305,23 @@ a split between tests that need to call private method functions directly
 right — it mirrors the distinction between unit tests (method correctness)
 and integration tests (pipeline correctness), which are genuinely different
 things.
+
+**Templates cross a language boundary as data, not code.**
+`templateAnnotation` places a box of fixed size on each call by aligning it
+to a template made by callign (Python). The interchange is a template file
+(JSON): the template matrix, its axes, and the spectrogram, clip and
+alignment settings it was made with, all written by callign at run time so
+the file records what was actually run. bsnr reads the file and does the
+alignment itself, so it stays self-contained given a template, and callign
+needs no MATLAB. The cost is two implementations of one algorithm, so the
+details that move lags are matched explicitly in `templateSpectrogram`
+(periodic Hann window, segment mean removed, frame-centre times) rather
+than left to MATLAB's `spectrogram`, and each call is checked against
+callign's own lags (`tests/manual_templateAnnotation_vs_callign.m`). Box
+updates follow annotatedLibrary's `qcAttachSnr` convention: the original
+bounds are copied to `originalT0`/`originalTEnd`/`originalFreq` once, and
+`t0`/`tEnd`/`freq` are overwritten in place so every downstream consumer
+reads the refined box without changes.
 
 **Parallel processing follows the pool, not the threshold.**
 The `parallelThreshold` parameter answers "is this batch large enough to be

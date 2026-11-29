@@ -199,6 +199,26 @@ the cumulative energy profiles used to determine the trim.
 
 ---
 
+## Template boxes
+
+For a stereotyped call type, a box of fixed size can replace each analyst's
+or detector's box. [callign](https://github.com/BrianSMiller/callign) aligns
+a set of calls, stacks them into a template, and exports it as a template
+file (JSON). `templateAnnotation` aligns each annotation to that template
+and gives it the template's box, placed where the call matches best:
+
+```matlab
+annotsBoxed = templateAnnotation(annots, 'Bp-Downsweep_Kerguelen.json', 'minScore', 0.4);
+result = snrEstimate(annotsBoxed, 'snrType', 'spectrogram');
+```
+
+The input bounds are kept in `originalT0`, `originalTEnd` and `originalFreq`.
+`templateScore` is each call's fit to the template; calls below `minScore`
+keep their bounds. Faint calls fit poorly and are placed less reliably, so
+check the scores before relying on the boxes.
+
+---
+
 ## Troubleshooting
 
 **`wavFolderInfo` returns empty** — the WAV filenames in `soundFolder` do not
@@ -230,3 +250,4 @@ reference.
   values from Miller et al. (2021, 2022) and Castro et al. (2024)
 - **`help snrEstimate`** — full parameter reference with all defaults
 - **`help trimAnnotation`** — annotation trimming parameter reference
+- **`help templateAnnotation`** — template boxes, the file format and the method

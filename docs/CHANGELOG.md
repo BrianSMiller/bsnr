@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### New — templateAnnotation (fixed-size boxes from a callign template)
+
+- `templateAnnotation(annots, templateFile)` aligns each call to a template
+  made by callign (`scripts/export_template.py`, template file format
+  version 1, JSON) and gives it the template's box: the same duration and
+  band for every call of a type, placed where the call matches best. Meant
+  for per-call SNR of stereotyped calls without trimming loose boxes.
+- Follows annotatedLibrary's `qcAttachSnr` convention for box updates:
+  `originalT0`/`originalTEnd`/`originalFreq` copied once (never replaced
+  by a later pass), `t0`/`tEnd`/`duration`/`freq` overwritten in place,
+  `boundsRefined` set; adds `templateName`, `templateLag_s`,
+  `templateScore`. Calls that cannot be aligned keep their bounds and are
+  counted in one summary line rather than warned about one by one.
+- The spectrogram matches callign's (`private/templateSpectrogram.m`:
+  periodic Hann, segment mean removed, frame-centre times) rather than
+  MATLAB's `spectrogram`. `tests/manual_templateAnnotation_vs_callign.m`
+  compares lags with callign's call by call on real data.
+- Not yet: a diagnostic plot, and a faster (FFT-based) lag search; the lag
+  search is a plain loop over lags.
+
 ## v0.4.0-beta — 2026-07-24
 
 ### New method — kalmanRidge (RECOMMENDED for loose-bounds refinement)
